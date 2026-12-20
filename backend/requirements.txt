@@ -1,0 +1,7 @@
+# EdgeFootball AI — core backend dependencies
+# Kept intentionally lean: notification engine uses the Python standard library only.
+pandas>=2.0
+numpy>=1.26
+
+# Testing
+pytest>=8.0

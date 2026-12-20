@@ -1,0 +1,6 @@
+# EdgeFootball AI — optional machine-learning dependencies
+# Install only when training the ML engine (Module 06):
+#   pip install -r backend/requirements-ml.txt
+-r requirements.txt
+scikit-learn>=1.4
+xgboost>=2.0

@@ -1,0 +1,52 @@
+name: EdgeFootball AI - Predictions & Morning Report
+
+# 06:00 UTC = 08:00 SAST — model predictions plus the morning
+# intelligence notification.
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  predict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download project files
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Restore processed dataset
+        uses: actions/cache@v4
+        with:
+          path: data/processed
+          key: football-data-processed-${{ github.run_id }}
+          restore-keys: |
+            football-data-processed-
+
+      - name: Train models and generate predictions
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          python -m backend.main train --model dixon_coles
+          python -m backend.main predict --limit 100
+          python -m backend.main morning-report
+
+      - name: Upload prediction artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-predictions
+          path: data/processed/
+          retention-days: 14
+          if-no-files-found: ignore

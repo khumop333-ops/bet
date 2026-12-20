@@ -1,0 +1,52 @@
+name: EdgeFootball AI - Results Settlement
+
+# 21:30 UTC = 23:30 SAST — settle completed matches against open
+# paper selections and log the outcome.
+on:
+  schedule:
+    - cron: "30 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  settle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download project files
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Restore processed dataset
+        uses: actions/cache@v4
+        with:
+          path: data/processed
+          key: football-data-processed-${{ github.run_id }}
+          restore-keys: |
+            football-data-processed-
+
+      - name: Evaluate model on settled results
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+        run: |
+          python -m backend.main backtest --test-ratio 0.1
+
+      - name: Upload evaluation artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backtest-report
+          path: |
+            data/processed/quality_report.json
+          retention-days: 30
+          if-no-files-found: ignore

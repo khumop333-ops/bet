@@ -1,0 +1,59 @@
+name: EdgeFootball AI - Weekly Training & Report
+
+# Sundays 18:00 UTC = 20:00 SAST — retrain the engines on the full
+# dataset and send the weekly performance notification.
+on:
+  schedule:
+    - cron: "0 18 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Download project files
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Restore processed dataset
+        uses: actions/cache@v4
+        with:
+          path: data/processed
+          key: football-data-processed-${{ github.run_id }}
+          restore-keys: |
+            football-data-processed-
+
+      - name: Retrain all statistical engines
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          python -m backend.main train --model poisson
+          python -m backend.main train --model dixon_coles
+          python -m backend.main train --model elo
+          python -m backend.main backtest --test-ratio 0.15
+
+      - name: Send weekly performance report
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          python -m backend.main weekly-report
+
+      - name: Upload training artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-training-report
+          path: data/processed/
+          retention-days: 90
+          if-no-files-found: ignore

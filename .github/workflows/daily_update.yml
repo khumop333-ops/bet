@@ -1,0 +1,42 @@
+name: EdgeFootball AI - Daily Data Update
+
+# Nightly download + clean of international football data.
+# 04:30 UTC = 06:30 SAST, ready before the morning intelligence report.
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  data-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download project files
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Cache historical data
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: football-data-raw-${{ github.run_id }}
+          restore-keys: |
+            football-data-raw-
+
+      - name: Run data engine
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          python -m backend.main daily-update --seasons 10
