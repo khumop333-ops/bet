@@ -456,3 +456,27 @@ table.data td.num, table.data th.num {
   .content { padding: 12px; }
   .clock .date-part { display: none; }
 }
+
+/* ---- Local Odds Desk ---- */
+.field-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field.grow { flex: 1; min-width: 240px; }
+.field label {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.field input, .field select {
+  font-family: var(--mono); font-size: 13px; color: var(--text);
+  background: var(--panel-2); border: 1px solid var(--border-strong);
+  border-radius: 6px; padding: 8px 10px; min-width: 110px;
+}
+.field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+.field input::placeholder { color: var(--text-dim); }
+.desk-result {
+  display: flex; gap: 20px; align-items: center;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+}
+.verdict-big { font-family: var(--mono); font-size: 32px; font-weight: 700; letter-spacing: 0.05em; }
+.desk-math { display: flex; flex-direction: column; gap: 4px; font-family: var(--mono); font-size: 13px; }
+.desk-math .muted { color: var(--text-muted); font-size: 12px; }
+.row-end { display: flex; justify-content: flex-end; margin-top: 10px; }

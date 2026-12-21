@@ -8,6 +8,7 @@ import {
   PriceMovement,
   Watchlist,
 } from "./pages/IntelligencePages";
+import { LocalOddsDesk } from "./pages/LocalOddsPage";
 import {
   LeagueAnalysis,
   MatchPredictions,
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/market/movement" element={<PriceMovement />} />
         <Route path="/market/consensus" element={<MarketConsensus />} />
         <Route path="/market/watchlist" element={<Watchlist />} />
+        <Route path="/market/local-odds" element={<LocalOddsDesk />} />
 
         <Route path="/analytics/today" element={<TodaysMatches />} />
         <Route path="/analytics/upcoming" element={<UpcomingFixtures />} />
