@@ -294,6 +294,54 @@ def cmd_weekly_report(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def cmd_sync(args: argparse.Namespace) -> int:
+    """Sync the processed dataset to Supabase (Stage 3)."""
+    from .database.connection import DatabaseConfigError, get_client
+    from .database.sync import is_configured, sync_all
+
+    def notice(message: str) -> None:
+        if os.getenv("GITHUB_ACTIONS"):
+            print(f"::notice title=Supabase sync::{message}")
+
+    if not is_configured():
+        print("Supabase not configured (SUPABASE_URL / SUPABASE_SERVICE_KEY) — sync skipped.")
+        notice("skipped — Supabase secrets not configured")
+        return 0
+
+    try:
+        from .data.historical import load_dataset, quality_report_from_dataset
+
+        df = load_dataset()
+        try:
+            report: Optional[dict] = quality_report_from_dataset().to_dict()
+        except FileNotFoundError:
+            report = None
+
+        client = get_client()
+        stats = sync_all(client, df, report)
+
+    except FileNotFoundError as exc:
+        print(f"Data missing: {exc}")
+        return 1
+    except DatabaseConfigError as exc:
+        print(f"Supabase configuration error: {exc}")
+        return 1
+    except Exception as exc:  # noqa: BLE001 - notify then fail
+        traceback.print_exc()
+        from .notifications.reports import send_error
+
+        _try_send(send_error, "supabase_sync", str(exc))
+        return 1
+
+    line = (
+        f"competitions: {stats['competitions']}, teams: {stats['teams']}, "
+        f"matches: {stats['matches']}, quality reports: {stats['quality_reports']}"
+    )
+    print(f"Sync complete — {line}")
+    notice(line)
+    return 0
+
+
 def cmd_daily_update(args: argparse.Namespace) -> int:
     """
     Orchestrate the nightly pipeline:
@@ -379,6 +427,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("daily-update", help="Nightly: download, clean, notify")
     p.add_argument("--seasons", type=int, default=10)
     p.set_defaults(func=cmd_daily_update)
+
+    p = sub.add_parser("sync", help="Sync processed dataset to Supabase (Stage 3)")
+    p.set_defaults(func=cmd_sync)
 
     return parser
 
