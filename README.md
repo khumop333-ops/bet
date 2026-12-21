@@ -83,6 +83,8 @@ sync               Push dataset + ledger to Supabase
 sync-predictions   Push the prediction set to Supabase
 sync-odds          Push recent bookmaker odds to Supabase
 compare-odds       Bookmaker comparison / +EV value scan
+portfolio-place    Place paper value bets (quarter-Kelly, simulated)
+portfolio-settle   Settle pending paper bets against results
 ```
 
 ### Frontend (`frontend/`) — the terminal
@@ -104,8 +106,8 @@ offline service worker, and the full navigation from the specification:
 |---|---|---|
 | `system_test.yml` | manual | Stage 1 ntfy connection test |
 | `daily_update.yml` | 06:30 daily | Download + clean + notify |
-| `predictions.yml` | 08:00 daily | Train + predict + morning report |
-| `results.yml` | 23:30 daily | Settle results + backtest |
+| `predictions.yml` | 08:00 daily | Train + predict + morning report + paper bets |
+| `results.yml` | 23:30 daily | Settle results + backtest + paper settlement |
 | `weekly_training.yml` | Sun 20:00 | Retrain all engines + weekly report |
 
 ### Tests (`tests/`)
@@ -233,6 +235,9 @@ Optional ML extras: `.venv/bin/pip install -r backend/requirements-ml.txt`
 ## 8. Safety notes
 
 - **Paper only.** The R10,000 portfolio is simulated; no real funds, no wagering links.
+- **Automated staking rules.** Quarter-Kelly stakes (25% fraction, capped at 5% of
+  balance), max 5 bets/day, EV ≥ 2% vs best price, odds 1.20–6.00, upcoming fixtures
+  only — and results are never read from future-dated rows.
 - **Secrets stay in GitHub Secrets.** The ntfy topic never appears in source code.
 - **No sensitive payloads.** Notifications carry aggregate platform status only.
 - **Data honesty.** Dashboard demo figures are labelled as such until the live engine streams in.

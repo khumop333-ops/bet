@@ -92,18 +92,25 @@ def _match_rows(
 
         hg = int(record["home_goals"])
         ag = int(record["away_goals"])
-        rows.append(
-            {
-                "competition_id": competition_id,
-                "home_team_id": home_id,
-                "away_team_id": away_id,
-                "match_date": record["date"].date().isoformat(),
-                "home_goals": hg,
-                "away_goals": ag,
-                "result": "H" if hg > ag else "A" if hg < ag else "D",
-                "played": True,
-            }
-        )
+        row = {
+            "competition_id": competition_id,
+            "home_team_id": home_id,
+            "away_team_id": away_id,
+            "match_date": record["date"].date().isoformat(),
+        }
+        if pd.Timestamp(record["date"]).normalize() > pd.Timestamp.today().normalize():
+            # Future-dated rows may carry placeholder scores in some source
+            # files — never persist phantom results; sync as an unplayed
+            # fixture so odds and predictions can attach.
+            row["played"] = False
+        else:
+            row.update(
+                home_goals=hg,
+                away_goals=ag,
+                result="H" if hg > ag else "A" if hg < ag else "D",
+                played=True,
+            )
+        rows.append(row)
     return rows
 
 
@@ -306,6 +313,7 @@ def sync_portfolio(client: SupabaseClient, path: str) -> Dict[str, int]:
     rows = [
         {
             "ledger_id": tx.id,
+            "match_key": tx.match_id or None,
             "competition": tx.competition or None,
             "market": tx.market,
             "selection": tx.selection,
@@ -499,3 +507,53 @@ def sync_odds(client: SupabaseClient, df: pd.DataFrame, seasons: int = 2) -> Dic
         "matches_covered": len({r["match_id"] for r in rows}),
         "books": len({r["bookmaker"] for r in rows}),
     }
+
+
+def portfolio_from_db(client: SupabaseClient):
+    """
+    Rebuild the paper ledger from Supabase — the source of truth when no
+    local portfolio.json exists (every CI run).
+    """
+    from ..analytics.portfolio import Portfolio, Transaction
+
+    columns = (
+        "ledger_id,match_key,placed_at,competition,market,selection,"
+        "bookmaker,odds,stake,model_probability,ev_pct,status,pnl,settled_at"
+    )
+    rows: List[Dict] = []
+    page = 0
+    while True:
+        batch = client.select(
+            "paper_bets", columns=columns, order="placed_at",
+            limit=1000, offset=page * 1000,
+        )
+        if not batch:
+            break
+        rows.extend(batch)
+        if len(batch) < 1000:
+            break
+        page += 1
+
+    transactions = []
+    for r in rows:
+        if not r.get("ledger_id"):
+            continue
+        transactions.append(
+            Transaction(
+                id=r["ledger_id"],
+                placed_at=r["placed_at"],
+                match_id=r.get("match_key") or "",
+                competition=r.get("competition") or "",
+                market=r["market"],
+                selection=r["selection"],
+                bookmaker=r.get("bookmaker") or "",
+                odds=float(r["odds"]),
+                stake=float(r["stake"]),
+                model_probability=float(r.get("model_probability") or 0.0),
+                ev_pct=float(r.get("ev_pct") or 0.0),
+                status=r.get("status") or "pending",
+                pnl=float(r.get("pnl") or 0.0),
+                settled_at=r.get("settled_at"),
+            )
+        )
+    return Portfolio.from_transactions(transactions)

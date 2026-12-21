@@ -397,3 +397,26 @@ def test_sync_predictions_creates_missing_fixtures_from_dataset():
     pred_call = [c for c in client.calls if c["table"] == "predictions"][0]
     # fixture upserted into the fake DB (second stored match -> mx-2)
     assert pred_call["rows"][0]["match_id"] == "mx-2"
+
+
+def test_match_rows_strip_future_placeholder_scores():
+    """Future-dated rows sync as unplayed fixtures — never phantom results."""
+    df = _tiny_df()
+    future = pd.Timestamp.today().normalize() + pd.Timedelta(days=5)
+    df.loc[0, "date"] = future
+    df.loc[0, "home_goals"] = 9   # placeholder score on a future date
+    df.loc[0, "away_goals"] = 9
+
+    code_map = _competition_code_map(FakeClient())
+    team_ids = _ensure_teams(FakeClient(), list(df["home"]) + list(df["away"]))
+    rows = _match_rows(df, code_map, team_ids)
+
+    future_row = next(r for r in rows if r["match_date"] == future.date().isoformat())
+    assert future_row["played"] is False
+    assert "home_goals" not in future_row
+    assert "result" not in future_row
+
+    # past rows keep their results
+    past_row = next(r for r in rows if r["match_date"] == "2025-08-16")
+    assert past_row["played"] is True
+    assert past_row["result"] in ("H", "D", "A")
