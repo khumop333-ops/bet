@@ -628,7 +628,7 @@ def cmd_local_odds_scan(args: argparse.Namespace) -> int:
 
     import json
 
-    stats = scan(live=args.live)
+    stats = scan(live=args.live, pdf_path=args.pdf)
     print(json.dumps(stats, indent=2, default=str))
     return 0
 
@@ -985,6 +985,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--live", action="store_true",
                    help="Store resolved prices to Supabase and alert on +2%% crossings")
+    p.add_argument("--pdf", metavar="PATH",
+                   help="Parse a locally downloaded fixtures PDF instead of fetching")
     p.set_defaults(func=cmd_local_odds_scan)
 
     return parser

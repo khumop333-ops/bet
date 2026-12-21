@@ -11,6 +11,7 @@ egress blocks this domain, GitHub runners do not.
 from __future__ import annotations
 
 import io
+import json
 import os
 import re
 import urllib.parse
@@ -252,45 +253,81 @@ def _alert(ev_rows: List[Dict[str, object]]) -> None:
         _notice(f"ntfy failed (non-fatal): {exc}")
 
 
-def scan(live: bool = False) -> Dict[str, object]:
-    """Full pipeline: page → PDF links → PDF text → candidates → hits."""
+def scan(live: bool = False, pdf_path: Optional[str] = None) -> Dict[str, object]:
+    """Full pipeline: page → PDF links → PDF text → candidates → hits.
+
+    With ``pdf_path`` the network stages are skipped entirely: the operator
+    downloads the public fixtures PDF in a normal browser (the book's edge
+    blocks datacenter fetchers — 403 from GitHub runners even with ordinary
+    browser headers) and hands the file to the parser locally.
+    """
     stats: Dict[str, object] = {"live": live}
     CAPTURE_DIR.mkdir(exist_ok=True)
-
-    _notice("[1/5] fetching fixtures page")
     try:
-        html = fetch_url(FIXTURES_PAGE)
-    except Exception as exc:  # noqa: BLE001 — report, never traceback in CI
-        stats["error"] = f"page fetch failed: {exc}"
-        _notice(f"❌ page fetch failed: {exc}")
-        _summary("### Hollywoodbets scan\n- ❌ fixtures page fetch failed")
-        return stats
-    (CAPTURE_DIR / "fixtures.html").write_bytes(html)
-    stats["page_bytes"] = len(html)
+        return _scan(stats, live=live, pdf_path=pdf_path)
+    finally:
+        (CAPTURE_DIR / "report.json").write_text(
+            json.dumps(stats, indent=2, default=str), encoding="utf-8"
+        )
 
-    links = extract_pdf_links(html)
-    stats["pdf_links"] = links
-    _notice(f"[2/5] pdf links found: {len(links)}")
-    for link in links:
-        _notice(f"    - {link}")
 
-    pdf_url = pick_fixtures_pdf(links)
-    stats["pdf_url"] = pdf_url
-    if not pdf_url:
-        _notice("[3/5] NO PDF LINK on page — parser needs the raw HTML capture")
-        _summary("### Hollywoodbets scan\n- ❌ no PDF link found in page HTML")
-        return stats
+def _scan(stats: Dict[str, object], *, live: bool, pdf_path: Optional[str]) -> Dict[str, object]:
+    if pdf_path:
+        _notice(f"[1/5] reading local PDF {pdf_path}")
+        try:
+            pdf = Path(pdf_path).read_bytes()
+        except OSError as exc:
+            stats["error"] = f"local pdf read failed: {exc}"
+            _notice(f"❌ local pdf read failed: {exc}")
+            _summary("### Hollywoodbets scan\n- ❌ local PDF read failed")
+            return stats
+        (CAPTURE_DIR / "fixtures.pdf").write_bytes(pdf)
+        stats["pdf_source"] = pdf_path
+        stats["pdf_url"] = pdf_path
+        stats["pdf_bytes"] = len(pdf)
+        stats["page_bytes"] = None
+        stats["pdf_links"] = []
+        links: List[str] = []
+        pdf_url = pdf_path
+    else:
+        _notice("[1/5] fetching fixtures page")
+        try:
+            html = fetch_url(FIXTURES_PAGE)
+        except Exception as exc:  # noqa: BLE001 — report, never traceback in CI
+            stats["error"] = f"page fetch failed: {exc}"
+            _notice(f"❌ page fetch failed: {exc}")
+            _summary(
+                "### Hollywoodbets scan\n- ❌ fixtures page fetch failed "
+                "(edge blocks datacenter fetchers — use `--pdf <file>` with a "
+                "browser-downloaded fixtures PDF)"
+            )
+            return stats
+        (CAPTURE_DIR / "fixtures.html").write_bytes(html)
+        stats["page_bytes"] = len(html)
 
-    _notice(f"[3/5] downloading {pdf_url}")
-    try:
-        pdf = fetch_url(pdf_url)
-    except Exception as exc:  # noqa: BLE001
-        stats["error"] = f"pdf fetch failed: {exc}"
-        _notice(f"❌ pdf fetch failed: {exc}")
-        _summary("### Hollywoodbets scan\n- ❌ fixtures PDF fetch failed")
-        return stats
-    (CAPTURE_DIR / "fixtures.pdf").write_bytes(pdf)
-    stats["pdf_bytes"] = len(pdf)
+        links = extract_pdf_links(html)
+        stats["pdf_links"] = links
+        _notice(f"[2/5] pdf links found: {len(links)}")
+        for link in links:
+            _notice(f"    - {link}")
+
+        pdf_url = pick_fixtures_pdf(links)
+        stats["pdf_url"] = pdf_url
+        if not pdf_url:
+            _notice("[3/5] NO PDF LINK on page — parser needs the raw HTML capture")
+            _summary("### Hollywoodbets scan\n- ❌ no PDF link found in page HTML")
+            return stats
+
+        _notice(f"[3/5] downloading {pdf_url}")
+        try:
+            pdf = fetch_url(pdf_url)
+        except Exception as exc:  # noqa: BLE001
+            stats["error"] = f"pdf fetch failed: {exc}"
+            _notice(f"❌ pdf fetch failed: {exc}")
+            _summary("### Hollywoodbets scan\n- ❌ fixtures PDF fetch failed")
+            return stats
+        (CAPTURE_DIR / "fixtures.pdf").write_bytes(pdf)
+        stats["pdf_bytes"] = len(pdf)
 
     text, pages = extract_pdf_text(pdf)
     (CAPTURE_DIR / "fixtures.txt").write_text(text, encoding="utf-8")
