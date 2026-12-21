@@ -206,6 +206,42 @@ def cmd_predict(args: argparse.Namespace) -> int:
             continue
         output.append({**pred.to_dict(), "date": row["date"].date().isoformat()})
 
+    # Upcoming fixtures that exist only in Supabase (live-odds feed) — the
+    # football-data export lags the real calendar, so also predict future
+    # database fixtures that have no prediction yet. Never fail the pipeline.
+    try:
+        from .database.connection import get_client
+        from .database.sync import is_configured
+
+        if is_configured():
+            client = get_client()
+            rows = client.select(
+                "match_view",
+                columns="match_date,home,away,played,prob_home",
+                order="match_date.desc",
+                limit=500,
+            )
+            seen = {(str(p.get("date")), p.get("home"), p.get("away")) for p in output}
+            added = 0
+            for row in rows:
+                day = str(row.get("match_date") or "")
+                if day < str(target) or row.get("played") or row.get("prob_home") is not None:
+                    continue
+                key = (day, row.get("home"), row.get("away"))
+                if key in seen:
+                    continue
+                try:
+                    pred = ensemble.predict(row["home"], row["away"])
+                except KeyError:
+                    continue
+                output.append({**pred.to_dict(), "date": day})
+                seen.add(key)
+                added += 1
+            if added:
+                print(f"Also predicted {added} upcoming Supabase fixtures.")
+    except Exception:  # noqa: BLE001 - predictions must not fail the pipeline
+        traceback.print_exc()
+
     payload = {"date": str(reference), "count": len(output), "predictions": output}
     os.makedirs(config.PROCESSED_DATA_DIR, exist_ok=True)
     predictions_path = os.path.join(config.PROCESSED_DATA_DIR, "predictions.json")
