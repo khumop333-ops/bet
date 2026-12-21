@@ -3,5 +3,8 @@
 pandas>=2.0
 numpy>=1.26
 
+# Local-odds experiment: parse the public Hollywoodbets fixtures PDF
+pypdf>=5.0
+
 # Testing
 pytest>=8.0

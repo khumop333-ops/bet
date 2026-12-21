@@ -622,6 +622,17 @@ def _production_ensemble(matches: List[dict]):
     )
 
 
+def cmd_local_odds_scan(args: argparse.Namespace) -> int:
+    """Hollywoodbets local-price scan (CI experiment — see data/local_odds.py)."""
+    from .data.local_odds import scan
+
+    import json
+
+    stats = scan(live=args.live)
+    print(json.dumps(stats, indent=2, default=str))
+    return 0
+
+
 def cmd_portfolio_place(args: argparse.Namespace) -> int:
     """
     Place paper value bets on upcoming fixtures (simulated bankroll only).
@@ -967,6 +978,14 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("portfolio-settle",
                        help="Settle pending paper bets against results (simulated)")
     p.set_defaults(func=cmd_portfolio_settle)
+
+    p = sub.add_parser(
+        "local-odds-scan",
+        help="Fetch Hollywoodbets public fixture prices and compare vs signals (experiment)",
+    )
+    p.add_argument("--live", action="store_true",
+                   help="Store resolved prices to Supabase and alert on +2%% crossings")
+    p.set_defaults(func=cmd_local_odds_scan)
 
     return parser
 

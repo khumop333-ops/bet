@@ -1,0 +1,43 @@
+# Hollywoodbets local-odds scraper — EXPERIMENT (dispatch-only).
+# Deliberately NOT scheduled: it runs manually until the parse pipeline has
+# survived several runs, then scheduling can be proposed separately.
+name: local_odds
+
+on:
+  workflow_dispatch:
+    inputs:
+      live:
+        description: "Store resolved odds to Supabase and alert on +2% EV crossings"
+        type: boolean
+        default: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Scan Hollywoodbets public fixtures
+        run: python -m backend.main local-odds-scan ${{ inputs.live == true && '--live' || '' }}
+
+      - name: Upload raw captures (HTML / PDF / text) for parser iteration
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-odds-captures
+          path: scan_out/
+          retention-days: 14
