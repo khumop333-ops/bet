@@ -35,6 +35,15 @@ jobs:
           restore-keys: |
             football-data-processed-
 
+      - name: Ensure dataset exists
+        run: |
+          if [ ! -f data/processed/matches.csv ]; then
+            echo "No processed dataset in cache — downloading now."
+            python -m backend.main download --seasons 10
+          else
+            echo "Processed dataset restored from cache."
+          fi
+
       - name: Evaluate model on settled results
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}

@@ -35,6 +35,14 @@ jobs:
           restore-keys: |
             football-data-raw-
 
+      - name: Cache processed dataset
+        uses: actions/cache@v4
+        with:
+          path: data/processed
+          key: football-data-processed-${{ github.run_id }}
+          restore-keys: |
+            football-data-processed-
+
       - name: Run data engine
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
