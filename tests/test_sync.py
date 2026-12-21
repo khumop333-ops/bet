@@ -12,28 +12,43 @@ from backend.database.sync import (
     _match_rows,
     is_configured,
     sync_all,
+    sync_portfolio,
+    sync_predictions,
 )
 
 
 class FakeClient:
     """In-memory stand-in for SupabaseClient that records every call."""
 
-    def __init__(self, competitions=None, teams=None):
+    def __init__(self, competitions=None, teams=None, matches=None, model_runs=None):
         self._competitions = list(competitions or [])
         self._teams = list(teams or [])
+        self._matches = list(matches or [])
+        self._model_runs = list(model_runs or [])
         self.calls = []
 
-    def select(self, table, columns="*", **kwargs):
+    def select(self, table, columns="*", filters=None, **kwargs):
+        filters = filters or {}
         if table == "competitions":
             return [dict(r) for r in self._competitions]
         if table == "teams":
             return [dict(r) for r in self._teams]
+        if table == "matches":
+            rows = self._matches
+            if "match_date" in filters:
+                rows = [r for r in rows if r["match_date"] == filters["match_date"]]
+            return [dict(r) for r in rows]
+        if table == "model_runs":
+            rows = self._model_runs
+            if "is_active" in filters:
+                rows = [r for r in rows if r.get("is_active") is filters["is_active"]]
+            return [dict(r) for r in rows]
         return []
 
     def insert(self, table, rows, upsert=False, on_conflict=None, returning="representation"):
         self.calls.append(
             {"table": table, "n": len(rows), "upsert": upsert,
-             "on_conflict": on_conflict, "returning": returning}
+             "on_conflict": on_conflict, "returning": returning, "rows": [dict(r) for r in rows]}
         )
         if table == "competitions":
             for r in rows:
@@ -41,7 +56,29 @@ class FakeClient:
         elif table == "teams":
             for r in rows:
                 self._teams.append({"key": r["key"], "id": f"tm-{r['key']}"})
+        elif table == "model_runs":
+            stored = []
+            for r in rows:
+                row = {"id": f"run-{len(self._model_runs) + 1}", **r}
+                self._model_runs.append(row)
+                stored.append(dict(row))
+            return stored
+        elif table == "matches":
+            stored = []
+            for r in rows:
+                row = {"id": f"mx-{len(self._matches) + 1}", **r}
+                self._matches.append(row)
+                stored.append(dict(row))
+            return stored if returning == "representation" else rows
         return rows
+
+    def update(self, table, match, values):
+        self.calls.append({"table": table, "update": dict(match), "values": dict(values)})
+        if table == "model_runs":
+            for row in self._model_runs:
+                if all(row.get(k) == v for k, v in match.items()):
+                    row.update(values)
+        return None
 
 
 def _tiny_df():
@@ -156,6 +193,8 @@ def test_sync_all_end_to_end_mocked():
         "teams": 6,
         "matches": 3,
         "quality_reports": 1,
+        "bets": 0,
+        "equity": 0,
     }
 
     match_calls = [c for c in client.calls if c["table"] == "matches"]
@@ -210,3 +249,151 @@ def test_cmd_sync_skips_cleanly_when_unconfigured(monkeypatch, capsys):
     rc = cmd_sync(args=type("A", (), {})())
     assert rc == 0
     assert "sync skipped" in capsys.readouterr().out
+
+# --------------------------------------------------------------------------- #
+# Predictions sync (Stage 4)
+# --------------------------------------------------------------------------- #
+
+def _pred(home, away, date):
+    return {
+        "home": home, "away": away, "date": date, "model": "ensemble",
+        "prob_home": 0.50, "prob_draw": 0.30, "prob_away": 0.20,
+        "home_lambda": 1.5, "away_lambda": 1.0,
+        "market_probs": {"over_2.5": 0.55, "btts": 0.60},
+    }
+
+
+def _pred_client():
+    return FakeClient(
+        teams=[
+            {"key": "Arsenal", "id": "tm-ars"},
+            {"key": "Fulham", "id": "tm-ful"},
+        ],
+        matches=[
+            {"id": "mx-1", "match_date": "2025-08-15",
+             "home_team_id": "tm-ars", "away_team_id": "tm-ful"},
+        ],
+        model_runs=[{"id": "run-old", "model_name": "ensemble", "is_active": True}],
+    )
+
+
+def test_sync_predictions_resolves_matches_and_skips_unknowns():
+    client = _pred_client()
+    stats = sync_predictions(
+        client,
+        [_pred("Arsenal", "Fulham", "2025-08-15"),
+         _pred("Ghost FC", "Nobody FC", "2025-08-15")],
+        reference_date="2025-08-15",
+    )
+    assert stats == {"model_run": 1, "predictions": 1, "unmatched": 1}
+
+    pred_calls = [c for c in client.calls if c["table"] == "predictions"]
+    assert len(pred_calls) == 1
+    assert pred_calls[0]["on_conflict"] == "match_id,model_name"
+    assert pred_calls[0]["upsert"] is True
+    assert pred_calls[0]["rows"][0]["match_id"] == "mx-1"
+    assert pred_calls[0]["rows"][0]["markets"]["over_2.5"] == 0.55
+
+    run_calls = [c for c in client.calls if c["table"] == "model_runs"]
+    assert run_calls[0]["returning"] == "representation"
+    # previous active run deactivated
+    flips = [c for c in client.calls if c.get("table") == "model_runs" and "update" in c]
+    assert flips == [{"table": "model_runs", "update": {"id": "run-old"},
+                      "values": {"is_active": False}}]
+    # predictions linked to the NEW run id
+    assert pred_calls[0]["rows"][0]["model_run_id"] == "run-2"
+
+
+def test_sync_predictions_empty_returns_zeros():
+    assert sync_predictions(FakeClient(), [], "2025-08-15") == {
+        "model_run": 0, "predictions": 0, "unmatched": 0,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Portfolio ledger sync (Stage 4)
+# --------------------------------------------------------------------------- #
+
+def test_sync_portfolio_missing_or_empty_ledger(tmp_path):
+    client = FakeClient()
+    assert sync_portfolio(client, str(tmp_path / "absent.json")) == {"bets": 0, "equity": 0}
+
+    from backend.analytics.portfolio import Portfolio
+    empty = tmp_path / "empty.json"
+    Portfolio().save(str(empty))
+    assert sync_portfolio(client, str(empty)) == {"bets": 0, "equity": 0}
+
+
+def test_sync_portfolio_upserts_bets_and_appends_equity(tmp_path):
+    from backend.analytics.portfolio import Portfolio
+
+    path = tmp_path / "portfolio.json"
+    portfolio = Portfolio()
+    tx = portfolio.place(
+        match_id="2025-08-15|Arsenal|Fulham", competition="E0", market="home",
+        selection="home", bookmaker="Bet365", odds=1.90, stake=100.0,
+        model_probability=0.55, ev_pct=4.5,
+    )
+    portfolio.settle(tx.id, won=True)
+    portfolio.save(str(path))
+
+    client = FakeClient()
+    stats = sync_portfolio(client, str(path))
+    assert stats == {"bets": 1, "equity": 1}
+
+    bet_calls = [c for c in client.calls if c["table"] == "paper_bets"]
+    assert bet_calls[0]["upsert"] is True
+    assert bet_calls[0]["on_conflict"] == "ledger_id"
+    assert bet_calls[0]["rows"][0]["ledger_id"] == tx.id
+    assert bet_calls[0]["rows"][0]["status"] == "won"
+
+    eq_calls = [c for c in client.calls if c["table"] == "equity_snapshots"]
+    assert len(eq_calls) == 1
+    assert eq_calls[0]["rows"][0]["balance"] > 0
+
+
+def test_cmd_sync_predictions_skips_when_unconfigured(monkeypatch, capsys):
+    from backend.main import cmd_sync_predictions
+
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_SERVICE_KEY", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+
+    rc = cmd_sync_predictions(args=type("A", (), {})())
+    assert rc == 0
+    assert "prediction sync skipped" in capsys.readouterr().out
+
+
+def test_sync_predictions_creates_missing_fixtures_from_dataset():
+    """Unplayed fixtures are upserted so today's predictions persist."""
+    client = _pred_client()  # DB has no match on 2026-12-21
+    df = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2026-12-21"]),
+            "home": ["Arsenal"],
+            "away": ["Fulham"],
+            "home_goals": [float("nan")],
+            "away_goals": [float("nan")],
+            "competition": ["E0"],
+        }
+    )
+    stats = sync_predictions(
+        client,
+        [_pred("Arsenal", "Fulham", "2026-12-21")],
+        reference_date="2026-12-21",
+        df=df,
+    )
+    assert stats == {"model_run": 1, "predictions": 1, "unmatched": 0}
+
+    fixture_calls = [
+        c for c in client.calls
+        if c["table"] == "matches" and c.get("on_conflict") == MATCH_CONFLICT_TARGET
+        and c["returning"] == "representation"
+    ]
+    assert len(fixture_calls) == 1
+    assert fixture_calls[0]["rows"][0]["played"] is False
+    assert "home_goals" not in fixture_calls[0]["rows"][0]
+
+    pred_call = [c for c in client.calls if c["table"] == "predictions"][0]
+    # fixture upserted into the fake DB (second stored match -> mx-2)
+    assert pred_call["rows"][0]["match_id"] == "mx-2"

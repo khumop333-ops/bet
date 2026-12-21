@@ -204,9 +204,16 @@ def cmd_predict(args: argparse.Namespace) -> int:
             pred = ensemble.predict(row["home"], row["away"])
         except KeyError:
             continue
-        output.append(pred.to_dict())
+        output.append({**pred.to_dict(), "date": row["date"].date().isoformat()})
 
-    print(json.dumps({"date": str(reference), "count": len(output), "predictions": output}, indent=2, default=str))
+    payload = {"date": str(reference), "count": len(output), "predictions": output}
+    os.makedirs(config.PROCESSED_DATA_DIR, exist_ok=True)
+    predictions_path = os.path.join(config.PROCESSED_DATA_DIR, "predictions.json")
+    with open(predictions_path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, indent=2, default=str)
+    print(f"Saved {len(output)} predictions to {predictions_path}")
+
+    print(json.dumps(payload, indent=2, default=str))
     return 0
 
 
@@ -335,9 +342,62 @@ def cmd_sync(args: argparse.Namespace) -> int:
 
     line = (
         f"competitions: {stats['competitions']}, teams: {stats['teams']}, "
-        f"matches: {stats['matches']}, quality reports: {stats['quality_reports']}"
+        f"matches: {stats['matches']}, quality reports: {stats['quality_reports']}, "
+        f"bets: {stats['bets']}, equity: {stats['equity']}"
     )
     print(f"Sync complete — {line}")
+    notice(line)
+    return 0
+
+
+def cmd_sync_predictions(args: argparse.Namespace) -> int:
+    """Push the saved prediction set to Supabase (Stage 4)."""
+    from .database.connection import DatabaseConfigError, get_client
+    from .database.sync import is_configured, sync_predictions
+
+    def notice(message: str) -> None:
+        if os.getenv("GITHUB_ACTIONS"):
+            print(f"::notice title=Supabase prediction sync::{message}")
+
+    if not is_configured():
+        print("Supabase not configured (SUPABASE_URL / SUPABASE_SERVICE_KEY) — prediction sync skipped.")
+        notice("skipped — Supabase secrets not configured")
+        return 0
+
+    predictions_path = os.path.join(config.PROCESSED_DATA_DIR, "predictions.json")
+    if not os.path.exists(predictions_path):
+        print(f"No {predictions_path} — run 'predict' first; prediction sync skipped.")
+        notice("skipped — no predictions file")
+        return 0
+
+    try:
+        from .data.historical import load_dataset
+
+        with open(predictions_path, "r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+        df = load_dataset()
+        client = get_client()
+        stats = sync_predictions(
+            client,
+            payload.get("predictions") or [],
+            payload.get("date"),
+            df=df,
+        )
+    except DatabaseConfigError as exc:
+        print(f"Supabase configuration error: {exc}")
+        return 1
+    except Exception as exc:  # noqa: BLE001 - notify then fail
+        traceback.print_exc()
+        from .notifications.reports import send_error
+
+        _try_send(send_error, "supabase_prediction_sync", str(exc))
+        return 1
+
+    line = (
+        f"predictions: {stats['predictions']}, model run: {stats['model_run']}, "
+        f"unmatched fixtures: {stats['unmatched']}"
+    )
+    print(f"Prediction sync complete — {line}")
     notice(line)
     return 0
 
@@ -430,6 +490,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("sync", help="Sync processed dataset to Supabase (Stage 3)")
     p.set_defaults(func=cmd_sync)
+
+    p = sub.add_parser("sync-predictions", help="Push saved predictions to Supabase (Stage 4)")
+    p.set_defaults(func=cmd_sync_predictions)
 
     return parser
 

@@ -66,6 +66,12 @@ jobs:
             exit 1
           }
 
+      - name: Sync predictions to Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python -m backend.main sync-predictions
+
       - name: Upload prediction artefact
         uses: actions/upload-artifact@v4
         with:
