@@ -48,9 +48,23 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: |
-          python -m backend.main train --model dixon_coles
-          python -m backend.main predict --limit 100
-          python -m backend.main morning-report
+          set -o pipefail
+          {
+            python -m backend.main train --model dixon_coles &&
+            python -m backend.main predict --limit 100 &&
+            python -m backend.main morning-report
+          } 2>&1 | tee /tmp/edge.log || {
+            echo "::error title=Predictions failed::$(tr '\n' '~' < /tmp/edge.log | tail -c 1400)"
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              {
+                echo "### ❌ Predictions failed"
+                echo '```'
+                tail -40 /tmp/edge.log
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 1
+          }
 
       - name: Upload prediction artefact
         uses: actions/upload-artifact@v4

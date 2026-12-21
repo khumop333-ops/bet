@@ -194,7 +194,11 @@ def load_dataset(path: Optional[str] = None) -> pd.DataFrame:
         raise FileNotFoundError(
             f"No processed dataset at {path}. Run: python -m backend.main download"
         )
-    df = pd.read_csv(path, parse_dates=["date"])
+    df = pd.read_csv(path)
+    # Hardened date parsing: whatever the CSV holds, downstream code gets a
+    # clean datetime64 column (unparseable rows are dropped, never crashed on).
+    df["date"] = pd.to_datetime(df["date"], errors="coerce")
+    df = df.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
     return df
 
 

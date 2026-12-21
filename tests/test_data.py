@@ -116,6 +116,24 @@ def test_clean_matches_missing_columns():
 # Odds extraction
 # --------------------------------------------------------------------------- #
 
+def test_load_dataset_coerces_and_drops_bad_dates(tmp_path):
+    """load_dataset must always return a clean datetime64 date column."""
+    from backend.data.historical import load_dataset
+
+    path = tmp_path / "matches.csv"
+    path.write_text(
+        "date,home,away,home_goals,away_goals,competition\n"
+        "2025-08-15,Alpha,Beta,2,1,E0\n"
+        "not-a-date,Gamma,Delta,1,1,E0\n"
+        "2025-08-16,Alpha,Gamma,0,0,E0\n",
+        encoding="utf-8",
+    )
+    df = load_dataset(str(path))
+    assert pd.api.types.is_datetime64_any_dtype(df["date"])
+    assert len(df) == 2
+    assert df["date"].is_monotonic_increasing
+
+
 def test_bookmaker_price_matrix():
     row = _raw_frame().iloc[0]
     prices = bookmaker_price_matrix(row)

@@ -181,16 +181,22 @@ def cmd_predict(args: argparse.Namespace) -> int:
     elo = EloModel().fit(matches)
     ensemble = EnsembleModel().add(poisson, 0.35).add(dixon, 0.45).add(elo, 0.20)
 
-    # Upcoming fixtures without results (or same-day fixtures)
+    # football-data.co.uk contains only PLAYED matches and publication lags
+    # the real calendar. Predict fixtures from `target` onward; when the data
+    # has not caught up, fall back to the most recent match day we hold.
+    # Never fail the pipeline here — the morning report must still run.
     target = datetime.strptime(args.date, "%Y-%m-%d").date() if args.date else _now().date()
-    upcoming = df[(df["home_goals"].isna()) | (df["date"].dt.date >= target)].head(args.limit)
+    upcoming = df[(df["home_goals"].isna()) | (df["date"].dt.date >= target)]
+    reference = target
     if upcoming.empty:
-        # Fall back: show predictions for today's played fixtures as a demo
-        upcoming = df[df["date"].dt.date == target].head(args.limit)
+        reference = df["date"].max().date()
+        upcoming = df[df["date"].dt.date == reference]
+        print(f"No fixtures from {target}; predicting latest available match day {reference}.")
+    upcoming = upcoming.head(args.limit)
 
     if upcoming.empty:
-        print(f"No fixtures found for {target}.")
-        return 1
+        print("Dataset contains no matches to predict — skipping (not an error).")
+        return 0
 
     output = []
     for _, row in upcoming.iterrows():
@@ -200,7 +206,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
             continue
         output.append(pred.to_dict())
 
-    print(json.dumps({"date": str(target), "count": len(output), "predictions": output}, indent=2, default=str))
+    print(json.dumps({"date": str(reference), "count": len(output), "predictions": output}, indent=2, default=str))
     return 0
 
 
