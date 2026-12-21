@@ -26,6 +26,7 @@ export const navGroups: NavGroup[] = [
       { to: "/market/movement", label: "Price Movement", icon: "⇅" },
       { to: "/market/consensus", label: "Market Consensus", icon: "◎" },
       { to: "/market/watchlist", label: "Watchlist", icon: "★" },
+      { to: "/market/local-odds", label: "Local Odds Desk", icon: "🧮" },
     ],
   },
   {
