@@ -176,3 +176,34 @@ def test_error_message_includes_stage():
     assert "SYSTEM ERROR" in message
     assert "Stage: download" in message
     assert "network unreachable" in message
+
+
+def test_data_report_format_matches_specification():
+    from backend.notifications.reports import DataReport, build_data_report_message
+
+    report = DataReport(
+        seasons=10,
+        competitions=11,
+        matches_downloaded=38426,
+        valid_matches=38312,
+        rejected_records=114,
+        teams=324,
+        health="Good",
+    )
+    message = build_data_report_message(report)
+    assert "DATA COLLECTION REPORT" in message
+    assert "Historical seasons: 10" in message
+    assert "Competitions: 11" in message
+    assert "Matches downloaded: 38,426" in message
+    assert "Valid matches: 38,312" in message
+    assert "Rejected records: 114" in message
+    assert "Teams identified: 324" in message
+    assert "Database health: Good" in message
+    assert "Ready for model development." in message
+
+
+def test_data_report_degraded_verdict():
+    from backend.notifications.reports import DataReport, build_data_report_message
+
+    message = build_data_report_message(DataReport(health="Poor"))
+    assert "Data issues detected" in message

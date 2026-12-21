@@ -295,12 +295,10 @@ def cmd_weekly_report(args: argparse.Namespace) -> int:
 def cmd_daily_update(args: argparse.Namespace) -> int:
     """
     Orchestrate the nightly pipeline:
-      download -> clean -> quality report -> morning notification.
+      download -> clean -> quality report -> data collection notification.
     Failures are reported to ntfy before exiting non-zero.
     """
     from .data.historical import build_dataset, download_all
-    from .notifications.reports import MorningReport, build_morning_message
-    from .notifications.ntfy import send_notification
 
     stage = "download"
     try:
@@ -310,23 +308,18 @@ def cmd_daily_update(args: argparse.Namespace) -> int:
         _, report = build_dataset(result["all"])
 
         stage = "notify"
-        morning = MorningReport(
-            fixtures_analysed=report.rows_out,
+        from .notifications.reports import DataReport, send_data_report
+
+        data_report = DataReport(
+            seasons=len(seasons),
             competitions=report.competitions,
-            markets_evaluated=report.rows_out * 9,
-            pricing_differences=0,
-            quality_passed=1 if report.health in {"Good", "Fair"} else 0,
-            model_status="Healthy",
-            database_status="Updated",
-            odds_coverage="Partial",
+            matches_downloaded=report.rows_in,
+            valid_matches=report.rows_out,
+            rejected_records=report.duplicates_removed + report.invalid_scores,
+            teams=report.teams,
+            health=report.health,
         )
-        ok = _try_send(
-            send_notification,
-            title="EdgeFootball AI - Data Update",
-            message=build_morning_message(morning),
-            priority=3,
-            tags="soccer,white_check_mark",
-        )
+        ok = _try_send(send_data_report, data_report)
         return 0 if (report.rows_out > 0 and ok) else 1
 
     except Exception as exc:  # noqa: BLE001 - notify then fail
