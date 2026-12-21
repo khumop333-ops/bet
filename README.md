@@ -113,7 +113,6 @@ data yet:
 | `predictions.yml` | 08:00 daily | Train + predict + morning report + paper bets |
 | `results.yml` | 23:30 daily | Settle results + backtest + paper settlement |
 | `weekly_training.yml` | Sun 20:00 | Retrain all engines + weekly report |
-| `deploy.yml` | on push to main | Trigger Vercel production deployment (needs `VERCEL_TOKEN`) |
 
 ### Tests (`tests/`)
 
