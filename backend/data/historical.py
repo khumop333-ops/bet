@@ -14,6 +14,7 @@ Run in the cloud (GitHub Actions has outbound internet):
 from __future__ import annotations
 
 import io
+import json
 import os
 import urllib.error
 import urllib.request
@@ -170,11 +171,16 @@ def download_all(
 
 
 def build_dataset(raw: pd.DataFrame, verbose: bool = True) -> Tuple[pd.DataFrame, QualityReport]:
-    """Clean + validate a raw combined frame and persist it."""
+    """Clean + validate a raw combined frame and persist it (+ quality report)."""
     cleaned, report = clean_matches(raw)
     os.makedirs(PROCESSED_DIR, exist_ok=True)
     out_path = os.path.join(PROCESSED_DIR, "matches.csv")
     cleaned.to_csv(out_path, index=False)
+
+    report_path = os.path.join(PROCESSED_DIR, "quality_report.json")
+    with open(report_path, "w", encoding="utf-8") as fh:
+        json.dump(report.to_dict(), fh, indent=2)
+
     if verbose:
         print(report.summary_text())
         print(f"Saved: {out_path}")
