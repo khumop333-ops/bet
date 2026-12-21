@@ -19,14 +19,17 @@ import type {
   WorkflowRun,
 } from "../types";
 
-export const DEMO_NOTICE =
+// `let` exports: `applyLive()` (bottom of file) swaps in Supabase rows at
+// boot — every page keeps its import and picks up the new values via ESM
+// live bindings.
+export let DEMO_NOTICE =
   "Demo data — figures are illustrative until the live data engine connects.";
 
 // --------------------------------------------------------------------------- #
 // Fixtures — 2026-12-20 (SAST)
 // --------------------------------------------------------------------------- #
 
-export const fixtures: Fixture[] = [
+export let fixtures: Fixture[] = [
   {
     matchId: "EPL-ARS-CHE",
     kickoffSast: "2026-12-20 17:00",
@@ -278,9 +281,16 @@ export function scanValueBets(minEv = 0): ValueBet[] {
   return rows.sort((a, b) => b.evPct - a.evPct);
 }
 
-export const valueBets = scanValueBets(0);
+export let valueBets = scanValueBets(0);
 
-export const priceMovers = [
+export let priceMovers: {
+  fixture: string;
+  market: string;
+  open: number;
+  close: number;
+  move: number;
+  sharp: string;
+}[] = [
   { fixture: "Bayern vs Leverkusen", market: "Home", open: 1.80, close: 1.70, move: -5.6, sharp: "Pinnacle" },
   { fixture: "Real Madrid vs Sevilla", market: "Home", open: 1.52, close: 1.45, move: -4.6, sharp: "Pinnacle" },
   { fixture: "Juventus vs Milan", market: "Away", open: 3.35, close: 3.12, move: -6.9, sharp: "Betfair" },
@@ -372,22 +382,26 @@ export const strategyRows = [
   { strategy: "Draw odds 3.2–3.8 band", roiPct: 1.12, dd: 6.9, sharpe: 0.41, n: 288, verdict: "monitor" },
 ];
 
-export const equityCurve = [
+export let equityCurve: number[] = [
   10000, 10042, 10031, 10088, 10115, 10097, 10144, 10176, 10152, 10203,
   10238, 10219, 10187, 10244, 10291, 10266, 10318, 10357, 10331, 10386,
   10412, 10394, 10448, 10471, 10443, 10497, 10528, 10509, 10561, 10594,
 ];
 
-export const drawdownCurve = equityCurve.map((v, i, arr) => {
-  const peak = Math.max(...arr.slice(0, i + 1));
-  return +(((peak - v) / peak) * 100).toFixed(2);
-});
+export function deriveDrawdown(curve: number[]): number[] {
+  return curve.map((v, i, arr) => {
+    const peak = Math.max(...arr.slice(0, i + 1));
+    return +(((peak - v) / peak) * 100).toFixed(2);
+  });
+}
+
+export let drawdownCurve = deriveDrawdown(equityCurve);
 
 // --------------------------------------------------------------------------- #
 // Paper portfolio
 // --------------------------------------------------------------------------- #
 
-export const transactions: Transaction[] = [
+export let transactions: Transaction[] = [
   { id: "tx-0191", placedAt: "2026-12-19 20:14", fixture: "Man City vs Liverpool", competition: "Premier League", market: "1X2", selection: "Away", bookmaker: "Pinnacle", odds: 3.55, stake: 250, modelProbability: 0.266, evPct: -5.77, status: "pending", pnl: 0 },
   { id: "tx-0190", placedAt: "2026-12-19 18:02", fixture: "Ajax vs PSV", competition: "Eredivisie", market: "BTTS", selection: "Yes", bookmaker: "Bet365", odds: 1.72, stake: 200, modelProbability: 0.641, evPct: 10.25, status: "pending", pnl: 0 },
   { id: "tx-0189", placedAt: "2026-12-18 21:30", fixture: "Inter vs Napoli", competition: "Serie A", market: "Over 2.5", selection: "Over", bookmaker: "William Hill", odds: 2.05, stake: 250, modelProbability: 0.548, evPct: 12.34, status: "won", pnl: 262.5, settledAt: "2026-12-18 23:21" },
@@ -400,9 +414,9 @@ export const transactions: Transaction[] = [
   { id: "tx-0182", placedAt: "2026-12-14 16:00", fixture: "Bayern vs Leverkusen", competition: "Bundesliga", market: "1X2", selection: "Home", bookmaker: "William Hill", odds: 1.72, stake: 300, modelProbability: 0.574, evPct: -1.27, status: "lost", pnl: -300, settledAt: "2026-12-14 18:02" },
 ];
 
-export const portfolioSummary = (() => {
-  const settled = transactions.filter((t) => t.status === "won" || t.status === "lost");
-  const pending = transactions.filter((t) => t.status === "pending");
+export function deriveSummary(txs: Transaction[]) {
+  const settled = txs.filter((t) => t.status === "won" || t.status === "lost");
+  const pending = txs.filter((t) => t.status === "pending");
   const staked = settled.reduce((s, t) => s + t.stake, 0);
   const pnl = settled.reduce((s, t) => s + t.pnl, 0);
   const wins = settled.filter((t) => t.status === "won").length;
@@ -419,13 +433,15 @@ export const portfolioSummary = (() => {
     hitRatePct: settled.length ? +((wins / settled.length) * 100).toFixed(1) : 0,
     maxDrawdownPct: 4.2,
   };
-})();
+}
+
+export let portfolioSummary = deriveSummary(transactions);
 
 // --------------------------------------------------------------------------- #
 // Administration
 // --------------------------------------------------------------------------- #
 
-export const dataSources: DataSourceStatus[] = [
+export let dataSources: DataSourceStatus[] = [
   { name: "football-data.co.uk", purpose: "Historical matches + bookmaker prices (11 competitions)", status: "active", lastSync: "2026-12-20 06:12 SAST", note: "38,412 rows · health Good" },
   { name: "ntfy.sh", purpose: "Android push notifications", status: "active", lastSync: "2026-12-20 08:00 SAST", note: "Topic set in GitHub Secrets" },
   { name: "API-Football", purpose: "Live fixtures & results (Tier 2/3)", status: "not configured", lastSync: "—", note: "Add API_FOOTBALL_KEY to enable" },
@@ -434,7 +450,7 @@ export const dataSources: DataSourceStatus[] = [
   { name: "Bet365 / William Hill / Betfair", purpose: "International price comparison", status: "configured", lastSync: "research mode", note: "Historical columns only — no live API" },
 ];
 
-export const workflowRuns: WorkflowRun[] = [
+export let workflowRuns: WorkflowRun[] = [
   { name: "system_test", schedule: "manual", lastRun: "2026-12-20 07:41 SAST", status: "success" },
   { name: "daily_update", schedule: "06:30 SAST daily", lastRun: "2026-12-20 06:30 SAST", status: "success" },
   { name: "predictions", schedule: "08:00 SAST daily", lastRun: "2026-12-20 08:00 SAST", status: "success" },
@@ -451,18 +467,57 @@ export const notificationLog: NotificationLog[] = [
   { sentAt: "2026-12-17 12:04", category: "system_error", title: "Data source timeout", status: "sent" },
 ];
 
-export const upcomingRows: PredictionRow[] = fixtures.slice(0, 8).map((f) => {
-  const best = bestPrices(f);
-  return {
-    fixture: `${f.home} vs ${f.away}`,
-    competition: f.competition,
-    kickoffSast: f.kickoffSast,
-    probHome: f.model.probHome,
-    probDraw: f.model.probDraw,
-    probAway: f.model.probAway,
-    bestHomeOdds: best.home[1],
-    bestHomeBook: best.home[0],
-    evHome: +((f.model.probHome * best.home[1] - 1) * 100).toFixed(2),
-    fairHome: +(1 / f.model.probHome).toFixed(2),
-  };
-});
+export function deriveUpcoming(list: Fixture[]): PredictionRow[] {
+  return list.slice(0, 8).map((f) => {
+    const best = bestPrices(f);
+    return {
+      fixture: `${f.home} vs ${f.away}`,
+      competition: f.competition,
+      kickoffSast: f.kickoffSast,
+      probHome: f.model.probHome,
+      probDraw: f.model.probDraw,
+      probAway: f.model.probAway,
+      bestHomeOdds: best.home[1],
+      bestHomeBook: best.home[0],
+      evHome: +((f.model.probHome * best.home[1] - 1) * 100).toFixed(2),
+      fairHome: +(1 / f.model.probHome).toFixed(2),
+    };
+  });
+}
+
+export let upcomingRows: PredictionRow[] = deriveUpcoming(fixtures);
+
+// --------------------------------------------------------------------------- #
+// Live-data swap — called once by src/services/live.ts before first render.
+// --------------------------------------------------------------------------- #
+
+export interface LivePatch {
+  notice?: string;
+  fixtures?: Fixture[];
+  valueBets?: ValueBet[];
+  priceMovers?: typeof priceMovers;
+  transactions?: Transaction[];
+  equity?: number[];
+  dataSources?: DataSourceStatus[];
+  workflowRuns?: WorkflowRun[];
+}
+
+export function applyLive(patch: LivePatch): void {
+  if (patch.notice) DEMO_NOTICE = patch.notice;
+  if (patch.fixtures?.length) {
+    fixtures = patch.fixtures;
+    upcomingRows = deriveUpcoming(fixtures);
+  }
+  if (patch.valueBets?.length) valueBets = patch.valueBets;
+  if (patch.priceMovers?.length) priceMovers = patch.priceMovers;
+  if (patch.transactions?.length) {
+    transactions = patch.transactions;
+    portfolioSummary = deriveSummary(transactions);
+  }
+  if (patch.equity && patch.equity.length >= 2) {
+    equityCurve = patch.equity;
+    drawdownCurve = deriveDrawdown(equityCurve);
+  }
+  if (patch.dataSources?.length) dataSources = patch.dataSources;
+  if (patch.workflowRuns?.length) workflowRuns = patch.workflowRuns;
+}

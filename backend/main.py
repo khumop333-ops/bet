@@ -510,6 +510,61 @@ def cmd_compare_odds(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_fetch_live_odds(args: argparse.Namespace) -> int:
+    """Pull live h2h prices from The Odds API into odds_snapshots."""
+    from .data.live_odds import (
+        LiveOddsError,
+        api_key,
+        fetch_sport_odds,
+        sync_live_odds,
+    )
+    from .notifications.ntfy import send_notice
+
+    if not is_configured():
+        print("Supabase is not configured (set SUPABASE_URL + service key) — skipping.")
+        return 0
+    try:
+        api_key()
+    except LiveOddsError:
+        msg = (
+            f"{config.ODDS_API_KEY_ENV} is not set — live odds pull skipped "
+            "(add it to the repo secrets)."
+        )
+        print(msg)
+        send_notice("daily_update", "Live odds skipped", msg)
+        return 0
+
+    client = get_client()
+    events_by_code: dict = {}
+    failed_sports = 0
+    remaining = None
+    for code, sport in config.LIVE_ODDS_SPORTS.items():
+        try:
+            events, headers = fetch_sport_odds(sport)
+            events_by_code[code] = events
+            remaining = headers.get("x-requests-remaining", remaining)
+        except LiveOddsError as exc:
+            failed_sports += 1
+            print(f"[live odds] {code}/{sport}: {exc}")
+
+    if not events_by_code:
+        print("live odds: no sports fetched — nothing stored.")
+        send_notice("daily_update", "Live odds pull failed", "No sport could be fetched.")
+        return 1
+
+    stats = sync_live_odds(client, events_by_code)
+    line = (
+        f"live odds: sports {stats['sports']}, events {stats['events']}, "
+        f"rows {stats['odds_rows']}, fixtures created {stats['fixtures_created']}, "
+        f"unmatched {stats['unmatched']}, failed sports {failed_sports}"
+    )
+    if remaining is not None:
+        line += f", API credits remaining {remaining}"
+    print(line)
+    send_notice("daily_update", "Live odds pull", line)
+    return 0
+
+
 def _production_ensemble(matches: List[dict]):
     """The production-weighted ensemble (Poisson .35 / Dixon-Coles .45 / Elo .20)."""
     from .models.dixon_coles import fit_dixon_coles
@@ -805,6 +860,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seasons", type=int, default=2,
                    help="Rolling window in years (default 2)")
     p.set_defaults(func=cmd_sync_odds)
+
+    p = sub.add_parser(
+        "fetch-live-odds",
+        help="Pull live h2h prices from The Odds API (needs ODDS_API_KEY + Supabase)",
+    )
+    p.set_defaults(func=cmd_fetch_live_odds)
 
     p = sub.add_parser("compare-odds", help="Bookmaker comparison / +EV value scan (Stage 10)")
     p.add_argument("--match", help='Single fixture comparison: "Home|Away"')
