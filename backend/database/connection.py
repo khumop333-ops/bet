@@ -84,6 +84,7 @@ class SupabaseClient:
         filters: Optional[Dict[str, Any]] = None,
         order: Optional[str] = None,
         limit: Optional[int] = None,
+        offset: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
         params: Dict[str, str] = {"select": columns}
         for key, value in (filters or {}).items():
@@ -96,6 +97,8 @@ class SupabaseClient:
             params["order"] = order
         if limit is not None:
             params["limit"] = str(limit)
+        if offset is not None:
+            params["offset"] = str(offset)
         return self._request("GET", f"/rest/v1/{table}", params=params) or []
 
     def insert(

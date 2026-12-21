@@ -402,6 +402,114 @@ def cmd_sync_predictions(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sync_odds(args: argparse.Namespace) -> int:
+    """Push recent bookmaker odds to Supabase (Stage 10)."""
+    from .database.connection import DatabaseConfigError, get_client
+    from .database.sync import is_configured, sync_odds
+
+    def notice(message: str) -> None:
+        if os.getenv("GITHUB_ACTIONS"):
+            print(f"::notice title=Supabase odds sync::{message}")
+
+    if not is_configured():
+        print("Supabase not configured (SUPABASE_URL / SUPABASE_SERVICE_KEY) — odds sync skipped.")
+        notice("skipped — Supabase secrets not configured")
+        return 0
+
+    try:
+        from .data.historical import load_dataset
+
+        df = load_dataset()
+        client = get_client()
+        stats = sync_odds(client, df, seasons=args.seasons)
+    except DatabaseConfigError as exc:
+        print(f"Supabase configuration error: {exc}")
+        return 1
+    except Exception as exc:  # noqa: BLE001 - notify then fail
+        traceback.print_exc()
+        from .notifications.reports import send_error
+
+        _try_send(send_error, "supabase_odds_sync", str(exc))
+        return 1
+
+    line = (
+        f"odds rows: {stats['odds_rows']}, matches covered: "
+        f"{stats['matches_covered']}, books: {stats['books']}"
+    )
+    print(f"Odds sync complete — {line}")
+    notice(line)
+    return 0
+
+
+def cmd_compare_odds(args: argparse.Namespace) -> int:
+    """Bookmaker comparison and +EV scan (Stage 10)."""
+    import pandas as pd
+
+    from .data.odds import compare_match, find_value_bets
+
+    df = _load_matches().sort_values("date")
+
+    # Fit the production ensemble exactly like `predict`.
+    from .models.dixon_coles import fit_dixon_coles
+    from .models.ensemble import EnsembleModel
+    from .models.elo import EloModel
+    from .models.poisson import PoissonModel
+
+    matches = df.to_dict("records")
+    ensemble = (
+        EnsembleModel()
+        .add(PoissonModel.from_matches(matches), 0.35)
+        .add(fit_dixon_coles(matches), 0.45)
+        .add(EloModel().fit(matches), 0.20)
+    )
+
+    if args.match:
+        home, _, away = args.match.partition("|")
+        home, away = home.strip(), away.strip()
+        if not away:
+            print('Use --match "Home|Away" (pipe-separated team names).')
+            return 2
+        rows = df[(df["home"] == home) & (df["away"] == away)]
+        if rows.empty:
+            print(f'No fixture found for "{home}" vs "{away}".')
+            return 1
+        row = rows.iloc[-1]
+        pred = ensemble.predict(row["home"], row["away"])
+        result = compare_match(row, pred.probs_1x2)
+        result["model"] = {"prob_home": pred.prob_home, "prob_draw": pred.prob_draw,
+                           "prob_away": pred.prob_away}
+        print(json.dumps(result, indent=2, default=str))
+        return 0
+
+    cutoff = pd.Timestamp.today().normalize() - pd.Timedelta(days=args.days)
+    window = df[df["date"] >= cutoff]
+    scanned_note = f"last {args.days} days"
+    if window.empty:
+        window = df.tail(50)  # research fallback when data lags the calendar
+        scanned_note = "latest 50 matches (window empty)"
+
+    values = find_value_bets(
+        window,
+        lambda h, a: ensemble.predict(h, a),
+        min_ev_pct=args.min_ev,
+        limit=args.limit,
+    )
+    payload = {
+        "window": scanned_note,
+        "matches_scanned": int(len(window)),
+        "value_bets": len(values),
+        "picks": values,
+    }
+    print(json.dumps(payload, indent=2, default=str))
+    if os.getenv("GITHUB_ACTIONS"):
+        print(
+            f"::notice title=Odds value scan::"
+            f"{len(values)} +EV picks across {len(window)} matches "
+            f"(min EV {args.min_ev}%)"
+        )
+    return 0
+
+
 def cmd_daily_update(args: argparse.Namespace) -> int:
     """
     Orchestrate the nightly pipeline:
@@ -493,6 +601,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("sync-predictions", help="Push saved predictions to Supabase (Stage 4)")
     p.set_defaults(func=cmd_sync_predictions)
+
+    p = sub.add_parser("sync-odds", help="Push recent bookmaker odds to Supabase (Stage 10)")
+    p.add_argument("--seasons", type=int, default=2,
+                   help="Rolling window in years (default 2)")
+    p.set_defaults(func=cmd_sync_odds)
+
+    p = sub.add_parser("compare-odds", help="Bookmaker comparison / +EV value scan (Stage 10)")
+    p.add_argument("--match", help='Single fixture comparison: "Home|Away"')
+    p.add_argument("--days", type=int, default=30, help="Value-scan window in days")
+    p.add_argument("--min-ev", type=float, default=1.0, help="Minimum EV %% for value picks")
+    p.add_argument("--limit", type=int, default=25, help="Max value picks reported")
+    p.set_defaults(func=cmd_compare_odds)
 
     return parser
 

@@ -376,3 +376,126 @@ def sync_all(
         "bets": ledger["bets"],
         "equity": ledger["equity"],
     }
+
+
+# --------------------------------------------------------------------------- #
+# Odds snapshots (Stage 10 — international bookmaker comparison)
+# --------------------------------------------------------------------------- #
+
+ODDS_BATCH = 500
+ODDS_CONFLICT_TARGET = "match_id,bookmaker,market,selection,observed_at"
+
+
+def _match_key_lookup(client: SupabaseClient) -> Dict[tuple, str]:
+    """Page through matches once, returning {(date, home_id, away_id): uuid}."""
+    lookup: Dict[tuple, str] = {}
+    page = 0
+    while True:
+        rows = client.select(
+            "matches",
+            columns="id,match_date,home_team_id,away_team_id",
+            order="match_date",
+            limit=1000,
+            offset=page * 1000,
+        )
+        if not rows:
+            break
+        for row in rows:
+            lookup[(row["match_date"], row["home_team_id"], row["away_team_id"])] = row["id"]
+        if len(rows) < 1000:
+            break
+        page += 1
+    return lookup
+
+
+def _odds_snapshot_rows(
+    df: pd.DataFrame,
+    team_ids: Dict[str, str],
+    match_ids: Dict[tuple, str],
+    cutoff: pd.Timestamp,
+) -> List[Dict]:
+    """
+    Long-format closing/opening 1X2 prices for every bookmaker column the
+    dataset carries. `observed_at` encodes the observation slot on match day
+    (00:00Z opening / 23:59:59Z closing) so the natural key stays stable and
+    re-syncs are idempotent.
+    """
+    available = {
+        book: cols for book, cols in config.BOOKMAKER_COLUMNS.items()
+        if cols["home"] in df.columns
+    }
+    rows: List[Dict] = []
+    for rec in df.to_dict("records"):
+        day = rec.get("date")
+        if day is None or pd.isna(day) or pd.Timestamp(day) < cutoff:
+            continue
+        day_s = pd.Timestamp(day).date().isoformat()
+        home_id = team_ids.get(rec.get("home"))
+        away_id = team_ids.get(rec.get("away"))
+        if not home_id or not away_id:
+            continue
+        match_id = match_ids.get((day_s, home_id, away_id))
+        if not match_id:
+            continue
+
+        for book, cols in available.items():
+            for selection in ("home", "draw", "away"):
+                open_value = rec.get(cols[selection])
+                if open_value is not None and not pd.isna(open_value) and float(open_value) > 1.0:
+                    rows.append(
+                        {
+                            "match_id": match_id,
+                            "bookmaker": book,
+                            "market": "1X2",
+                            "selection": selection,
+                            "odds": round(float(open_value), 3),
+                            "observed_at": f"{day_s}T00:00:00Z",
+                            "is_closing": False,
+                            "source": "football-data.co.uk",
+                        }
+                    )
+                close_key = cols.get(f"{selection}_close")
+                close_value = rec.get(close_key) if close_key else None
+                if close_value is not None and not pd.isna(close_value) and float(close_value) > 1.0:
+                    rows.append(
+                        {
+                            "match_id": match_id,
+                            "bookmaker": book,
+                            "market": "1X2",
+                            "selection": selection,
+                            "odds": round(float(close_value), 3),
+                            "observed_at": f"{day_s}T23:59:59Z",
+                            "is_closing": True,
+                            "source": "football-data.co.uk",
+                        }
+                    )
+    return rows
+
+
+def sync_odds(client: SupabaseClient, df: pd.DataFrame, seasons: int = 2) -> Dict[str, int]:
+    """
+    Push recent-bookmaker 1X2 prices into odds_snapshots.
+
+    Rolling window of `seasons` years (older odds stay available in the
+    dataset for research; the DB feeds the dashboard's recent comparisons).
+    Idempotent via the observation-slot natural key.
+    """
+    cutoff = pd.Timestamp.today().normalize() - pd.DateOffset(years=max(1, seasons))
+    team_ids = {r["key"]: r["id"] for r in client.select("teams", columns="id,key")}
+    match_ids = _match_key_lookup(client)
+    rows = _odds_snapshot_rows(df, team_ids, match_ids, cutoff)
+
+    for start in range(0, len(rows), ODDS_BATCH):
+        client.insert(
+            "odds_snapshots",
+            rows[start : start + ODDS_BATCH],
+            upsert=True,
+            on_conflict=ODDS_CONFLICT_TARGET,
+            returning="minimal",
+        )
+
+    return {
+        "odds_rows": len(rows),
+        "matches_covered": len({r["match_id"] for r in rows}),
+        "books": len({r["bookmaker"] for r in rows}),
+    }
