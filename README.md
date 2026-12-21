@@ -2,7 +2,7 @@
 
 ### International Football Intelligence & Analytics Platform
 
-**Project version:** 0.1.0 · **Development status:** 🟢 Initial development (Stage 1)
+**Project version:** 0.1.0 · **Development status:** 🟢 In development (Stage 15 — production testing)
 **Monthly budget:** R0 · **Device:** Android · **Deployment:** Cloud (GitHub Actions + Cloudflare Pages)
 **Notification provider:** ntfy · **Database:** Supabase (schema ready)
 
@@ -211,7 +211,7 @@ Optional ML extras: `.venv/bin/pip install -r backend/requirements-ml.txt`
 | 01 | Cloud infrastructure + ntfy pipeline | ✅ |
 | 02 | Android notification integration | ✅ |
 | 03 | Automated football data collection | ✅ (runs in Actions) |
-| 04 | Supabase database | 🟡 schema ready, connect secret |
+| 04 | Supabase database | ✅ (schema + nightly sync) |
 | 05 | Team rating system | ✅ |
 | 06 | Statistical prediction engine | ✅ |
 | 07 | Automated fair odds calculation | ✅ |

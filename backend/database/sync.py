@@ -143,16 +143,218 @@ def _sync_quality_report(client: SupabaseClient, report: Dict) -> None:
     )
 
 
+def sync_predictions(
+    client: SupabaseClient,
+    predictions: List[Dict],
+    reference_date: Optional[str] = None,
+    model_name: str = "ensemble",
+    df: Optional[pd.DataFrame] = None,
+) -> Dict[str, int]:
+    """
+    Push the daily prediction set into Supabase.
+
+    Resolves each prediction to a match row by natural key (date + team
+    uuids). When the source dataset is provided, fixtures that are not in
+    the database yet (unplayed games the nightly sync skips) are upserted
+    first so predictions for TODAY's games persist immediately. Rows whose
+    fixture can neither be found nor created are skipped and counted.
+
+    Returns {"model_run": 0|1, "predictions": n, "unmatched": k}.
+    """
+    if not predictions:
+        return {"model_run": 0, "predictions": 0, "unmatched": 0}
+
+    if df is not None:
+        code_to_id = _competition_code_map(client)
+        team_ids = _ensure_teams(client, list(df.get("home", [])) + list(df.get("away", [])))
+    else:
+        code_to_id = {}
+        team_ids = {r["key"]: r["id"] for r in client.select("teams", columns="id,key")}
+
+    # One match lookup per distinct fixture date.
+    dates = sorted({str(p.get("date") or reference_date) for p in predictions})
+    match_ids: Dict[tuple, str] = {}
+    for day in dates:
+        for row in client.select(
+            "matches", columns="id,home_team_id,away_team_id", filters={"match_date": day}
+        ):
+            match_ids[(day, row["home_team_id"], row["away_team_id"])] = row["id"]
+
+    def _resolve(pred: Dict) -> Optional[str]:
+        day = str(pred.get("date") or reference_date)
+        home_id = team_ids.get(pred.get("home", ""))
+        away_id = team_ids.get(pred.get("away", ""))
+        if not home_id or not away_id:
+            return None
+        return match_ids.get((day, home_id, away_id))
+
+    unresolved = [p for p in predictions if _resolve(p) is None]
+    if unresolved and df is not None:
+        # Create missing fixture rows (natural-key upsert, idempotent).
+        df_index = {
+            (rec["date"].date().isoformat(), rec["home"], rec["away"]): rec
+            for rec in df.to_dict("records")
+        }
+        fixture_rows: List[Dict] = []
+        for pred in unresolved:
+            day = str(pred.get("date") or reference_date)
+            rec = df_index.get((day, pred.get("home"), pred.get("away")))
+            if rec is None:
+                continue
+            competition_id = code_to_id.get(rec.get("competition"))
+            home_id = team_ids.get(rec.get("home"))
+            away_id = team_ids.get(rec.get("away"))
+            if not competition_id or not home_id or not away_id:
+                continue
+            row = {
+                "competition_id": competition_id,
+                "home_team_id": home_id,
+                "away_team_id": away_id,
+                "match_date": day,
+                "played": False,
+            }
+            if not pd.isna(rec.get("home_goals")) and not pd.isna(rec.get("away_goals")):
+                hg, ag = int(rec["home_goals"]), int(rec["away_goals"])
+                row.update(
+                    home_goals=hg,
+                    away_goals=ag,
+                    result="H" if hg > ag else "A" if hg < ag else "D",
+                    played=True,
+                )
+            fixture_rows.append(row)
+
+        if fixture_rows:
+            inserted = (
+                client.insert(
+                    "matches",
+                    fixture_rows,
+                    upsert=True,
+                    on_conflict=MATCH_CONFLICT_TARGET,
+                    returning="representation",
+                )
+                or []
+            )
+            for row in inserted:
+                match_ids[(row["match_date"], row["home_team_id"], row["away_team_id"])] = row["id"]
+
+    # One model_run per sync; the newest row is marked active.
+    old_active = client.select("model_runs", columns="id", filters={"is_active": True})
+    created = client.insert(
+        "model_runs",
+        [
+            {
+                "model_name": model_name,
+                "metrics": {"predictions": len(predictions), "reference_date": reference_date},
+                "is_active": True,
+            }
+        ],
+        returning="representation",
+    ) or []
+    run_id = created[0]["id"] if created else None
+    for row in old_active:
+        client.update("model_runs", {"id": row["id"]}, {"is_active": False})
+
+    rows: List[Dict] = []
+    unmatched = 0
+    for pred in predictions:
+        match_id = _resolve(pred)
+        if not match_id:
+            unmatched += 1
+            continue
+        rows.append(
+            {
+                "match_id": match_id,
+                "model_run_id": run_id,
+                "model_name": model_name,
+                "prob_home": pred.get("prob_home"),
+                "prob_draw": pred.get("prob_draw"),
+                "prob_away": pred.get("prob_away"),
+                "expected_home_goals": pred.get("home_lambda"),
+                "expected_away_goals": pred.get("away_lambda"),
+                "markets": pred.get("market_probs") or {},
+            }
+        )
+
+    for start in range(0, len(rows), MATCH_BATCH):
+        client.insert(
+            "predictions",
+            rows[start : start + MATCH_BATCH],
+            upsert=True,
+            on_conflict="match_id,model_name",
+            returning="minimal",
+        )
+
+    return {"model_run": 1, "predictions": len(rows), "unmatched": unmatched}
+
+
+def sync_portfolio(client: SupabaseClient, path: str) -> Dict[str, int]:
+    """
+    Mirror the local paper ledger into Supabase.
+
+    Transactions upsert on their stable ledger id (idempotent); a single
+    equity snapshot is appended per run. Missing or empty ledger -> zeros.
+    """
+    if not os.path.exists(path):
+        return {"bets": 0, "equity": 0}
+
+    from ..analytics.portfolio import Portfolio
+
+    portfolio = Portfolio.load(path)
+    if not portfolio.transactions:
+        return {"bets": 0, "equity": 0}
+
+    rows = [
+        {
+            "ledger_id": tx.id,
+            "competition": tx.competition or None,
+            "market": tx.market,
+            "selection": tx.selection,
+            "bookmaker": tx.bookmaker or None,
+            "odds": tx.odds,
+            "stake": tx.stake,
+            "model_probability": tx.model_probability,
+            "ev_pct": tx.ev_pct,
+            "status": tx.status,
+            "pnl": tx.pnl,
+            "placed_at": tx.placed_at,
+            "settled_at": tx.settled_at,
+        }
+        for tx in portfolio.transactions
+    ]
+    for start in range(0, len(rows), MATCH_BATCH):
+        client.insert(
+            "paper_bets",
+            rows[start : start + MATCH_BATCH],
+            upsert=True,
+            on_conflict="ledger_id",
+            returning="minimal",
+        )
+
+    summary = portfolio.summary()
+    client.insert(
+        "equity_snapshots",
+        [
+            {
+                "balance": summary["balance"],
+                "open_positions": summary["open_positions"],
+                "roi_pct": summary["roi_pct"],
+            }
+        ],
+    )
+    return {"bets": len(rows), "equity": 1}
+
+
 def sync_all(
     client: SupabaseClient,
     df: pd.DataFrame,
     report: Optional[Dict] = None,
 ) -> Dict[str, int]:
     """
-    Full sync: competitions -> teams -> matches -> quality report.
+    Full sync: competitions -> teams -> matches -> quality report -> ledger.
 
     Returns counts for logging/annotations:
-        {"competitions": n, "teams": n, "matches": n, "quality_reports": 0|1}
+        {"competitions": n, "teams": n, "matches": n,
+         "quality_reports": 0|1, "bets": n, "equity": 0|1}
     """
     code_to_id = _competition_code_map(client)
     team_ids = _ensure_teams(client, list(df.get("home", [])) + list(df.get("away", [])))
@@ -163,10 +365,14 @@ def sync_all(
         _sync_quality_report(client, report)
         quality_reports = 1
 
+    ledger = sync_portfolio(client, os.path.join(config.DATA_DIR, "portfolio.json"))
+
     competitions_in_data = int(df["competition"].nunique()) if "competition" in df.columns else 0
     return {
         "competitions": competitions_in_data,
         "teams": len(team_ids),
         "matches": matches_synced,
         "quality_reports": quality_reports,
+        "bets": ledger["bets"],
+        "equity": ledger["equity"],
     }
