@@ -186,3 +186,51 @@ class Portfolio:
             if peak > 0:
                 max_dd = max(max_dd, (peak - value) / peak)
         return round(max_dd * 100.0, 2)
+
+    # ------------------------------------------------------------------ #
+
+    @classmethod
+    def from_transactions(
+        cls,
+        transactions: List["Transaction"],
+        starting_balance: Optional[float] = None,
+    ) -> "Portfolio":
+        """
+        Rebuild ledger state by replaying placements and settlements in
+        placement order — the Supabase-backed reconstruction path used by
+        CI, where no local portfolio.json exists between runs.
+        """
+        sb = config.INITIAL_PORTFOLIO_BALANCE if starting_balance is None else starting_balance
+        txs = sorted(transactions, key=lambda t: t.placed_at)
+        portfolio = cls(starting_balance=sb, balance=sb, transactions=txs)
+        for tx in txs:
+            portfolio.balance -= tx.stake
+            if tx.status == "won":
+                portfolio.balance += tx.stake + tx.pnl
+            elif tx.status == "void":
+                portfolio.balance += tx.stake
+        portfolio.balance = round(portfolio.balance, 2)
+        return portfolio
+
+
+def fractional_kelly_stake(
+    balance: float,
+    probability: float,
+    odds: float,
+    fraction: float = config.PAPER_KELLY_FRACTION,
+    max_pct: float = config.PAPER_MAX_STAKE_PCT,
+    min_stake: float = config.PAPER_MIN_STAKE,
+) -> float:
+    """
+    Quarter-Kelly stake for a value bet, capped at `max_pct` of the current
+    balance. Returns 0.0 when the edge is negative or balance is too low.
+    """
+    if odds <= 1.0 or probability <= 0.0 or balance <= 0.0:
+        return 0.0
+    kelly = (probability * odds - 1.0) / (odds - 1.0)
+    if kelly <= 0.0:
+        return 0.0
+    stake = round(balance * min(kelly * fraction, max_pct), 2)
+    if stake < min_stake:
+        stake = min_stake if balance >= min_stake else 0.0
+    return min(stake, round(balance, 2))

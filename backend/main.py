@@ -510,6 +510,205 @@ def cmd_compare_odds(args: argparse.Namespace) -> int:
     return 0
 
 
+def _production_ensemble(matches: List[dict]):
+    """The production-weighted ensemble (Poisson .35 / Dixon-Coles .45 / Elo .20)."""
+    from .models.dixon_coles import fit_dixon_coles
+    from .models.ensemble import EnsembleModel
+    from .models.elo import EloModel
+    from .models.poisson import PoissonModel
+
+    return (
+        EnsembleModel()
+        .add(PoissonModel.from_matches(matches), 0.35)
+        .add(fit_dixon_coles(matches), 0.45)
+        .add(EloModel().fit(matches), 0.20)
+    )
+
+
+def cmd_portfolio_place(args: argparse.Namespace) -> int:
+    """
+    Place paper value bets on upcoming fixtures (simulated bankroll only).
+
+    Scans unplayed fixtures for +EV against best bookmaker prices, stakes
+    quarter-Kelly (capped), respects daily/odds limits, then persists the
+    ledger to Supabase when configured.
+    """
+    import pandas as pd
+
+    from .analytics.portfolio import fractional_kelly_stake
+    from .data.odds import find_value_bets
+    from .database.sync import is_configured, portfolio_from_db, sync_portfolio
+
+    df = _load_matches().sort_values("date")
+    today = pd.Timestamp.today().normalize()
+    horizon = today + pd.Timedelta(days=args.days)
+    # Upcoming = any future-dated row (scores on future dates are
+    # placeholders), or today's row not yet played. Past NaN rows are
+    # stale/postponed with old odds — never bet those.
+    day = df["date"].dt.normalize()
+    fixtures = df[
+        ((day > today) | ((day == today) & df["home_goals"].isna()))
+        & (day <= horizon)
+    ]
+
+    def notice(message: str) -> None:
+        if os.getenv("GITHUB_ACTIONS"):
+            print(f"::notice title=Paper betting::{message}")
+
+    if fixtures.empty:
+        print(f"No upcoming fixtures in the next {args.days} days — nothing to place.")
+        notice(f"no upcoming fixtures in {args.days} days — skipped")
+        return 0
+
+    ensemble = _production_ensemble(df.to_dict("records"))
+    picks = find_value_bets(
+        fixtures,
+        lambda h, a: ensemble.predict(h, a),
+        min_ev_pct=args.min_ev,
+        limit=args.limit,
+    )
+
+    portfolio_path = os.path.join(config.DATA_DIR, "portfolio.json")
+    configured = is_configured()
+    client = None
+    if configured:
+        from .database.connection import get_client
+
+        client = get_client()
+        portfolio = portfolio_from_db(client)
+    else:
+        from .analytics.portfolio import Portfolio
+
+        portfolio = Portfolio.load(portfolio_path)
+
+    covered = {tx.match_id for tx in portfolio.transactions}
+    today_key = _now().date().isoformat()
+    placed_today = sum(
+        1 for tx in portfolio.transactions if str(tx.placed_at)[:10] == today_key
+    )
+
+    placed = skipped_dup = skipped_odds = skipped_limit = 0
+    for pick in picks:
+        if placed_today + placed >= args.max_bets:
+            skipped_limit += 1
+            continue
+        key = f"{str(pick['date'])[:10]}|{pick['home']}|{pick['away']}"
+        if key in covered:
+            skipped_dup += 1
+            continue
+        odds = float(pick["odds"])
+        if not (config.PAPER_MIN_ODDS <= odds <= config.PAPER_MAX_ODDS):
+            skipped_odds += 1
+            continue
+        stake = fractional_kelly_stake(
+            portfolio.balance, float(pick["model_probability"]), odds
+        )
+        if stake <= 0.0:
+            skipped_odds += 1
+            continue
+        portfolio.place(
+            match_id=key,
+            competition=str(pick.get("competition") or ""),
+            market="1X2",
+            selection=pick["market"],
+            bookmaker=str(pick.get("bookmaker") or ""),
+            odds=odds,
+            stake=stake,
+            model_probability=float(pick["model_probability"]),
+            ev_pct=float(pick["ev_pct"]),
+        )
+        covered.add(key)
+        placed += 1
+
+    portfolio.save(portfolio_path)
+    if configured and client is not None:
+        sync_portfolio(client, portfolio_path)
+
+    summary = portfolio.summary()
+    line = (
+        f"placed {placed} new bets (dup: {skipped_dup}, odds: {skipped_odds}, "
+        f"limit: {skipped_limit}) — balance R{summary['balance']}, "
+        f"open {summary['open_positions']}"
+    )
+    print(line)
+    notice(line)
+    return 0
+
+
+def cmd_portfolio_settle(args: argparse.Namespace) -> int:
+    """Settle pending paper bets against the latest results (simulated)."""
+    import pandas as pd
+
+    from .database.sync import is_configured, portfolio_from_db, sync_portfolio
+
+    def notice(message: str) -> None:
+        if os.getenv("GITHUB_ACTIONS"):
+            print(f"::notice title=Paper betting::{message}")
+
+    df = _load_matches()
+    today = pd.Timestamp.today().normalize()
+    # Results are only trusted on or before today — future-dated rows may
+    # carry placeholder scores and must never settle a bet.
+    played = df[
+        df["home_goals"].notna()
+        & df["away_goals"].notna()
+        & (df["date"].dt.normalize() <= today)
+    ]
+    result_index = {}
+    for rec in played.to_dict("records"):
+        key = (
+            f"{pd.Timestamp(rec['date']).date().isoformat()}"
+            f"|{rec['home']}|{rec['away']}"
+        )
+        result_index[key] = rec
+
+    portfolio_path = os.path.join(config.DATA_DIR, "portfolio.json")
+    configured = is_configured()
+    client = None
+    if configured:
+        from .database.connection import get_client
+
+        client = get_client()
+        portfolio = portfolio_from_db(client)
+    else:
+        from .analytics.portfolio import Portfolio
+
+        portfolio = Portfolio.load(portfolio_path)
+
+    if not portfolio.transactions:
+        print("Ledger empty — nothing to settle.")
+        notice("empty ledger — skipped")
+        return 0
+
+    won = lost = unresolved = 0
+    for tx in portfolio.pending:
+        rec = result_index.get(tx.match_id)
+        if rec is None:
+            unresolved += 1
+            continue
+        hg, ag = int(rec["home_goals"]), int(rec["away_goals"])
+        result = "home" if hg > ag else "away" if hg < ag else "draw"
+        portfolio.settle(tx.id, won=(result == tx.selection))
+        if tx.status == "won":
+            won += 1
+        else:
+            lost += 1
+
+    portfolio.save(portfolio_path)
+    if configured and client is not None:
+        sync_portfolio(client, portfolio_path)
+
+    summary = portfolio.summary()
+    line = (
+        f"settled {won + lost} bets (won {won}, lost {lost}), "
+        f"{unresolved} unresolved — balance R{summary['balance']}, "
+        f"ROI {summary['roi_pct']}%"
+    )
+    print(line)
+    notice(line)
+    return 0
+
+
 def cmd_daily_update(args: argparse.Namespace) -> int:
     """
     Orchestrate the nightly pipeline:
@@ -613,6 +812,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-ev", type=float, default=1.0, help="Minimum EV %% for value picks")
     p.add_argument("--limit", type=int, default=25, help="Max value picks reported")
     p.set_defaults(func=cmd_compare_odds)
+
+    p = sub.add_parser("portfolio-place",
+                       help="Place paper value bets on upcoming fixtures (simulated)")
+    p.add_argument("--days", type=int, default=config.PAPER_PLACEMENT_HORIZON_DAYS,
+                   help="Fixture horizon in days")
+    p.add_argument("--min-ev", type=float, default=config.PAPER_MIN_EV_PCT,
+                   help="Minimum EV %% to place")
+    p.add_argument("--max-bets", type=int, default=config.PAPER_MAX_BETS_PER_DAY,
+                   help="Daily placement cap")
+    p.add_argument("--limit", type=int, default=50, help="Max value picks considered")
+    p.set_defaults(func=cmd_portfolio_place)
+
+    p = sub.add_parser("portfolio-settle",
+                       help="Settle pending paper bets against results (simulated)")
+    p.set_defaults(func=cmd_portfolio_settle)
 
     return parser
 

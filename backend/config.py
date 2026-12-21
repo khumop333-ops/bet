@@ -38,6 +38,16 @@ NOTIFICATION_PROVIDER = "ntfy"
 
 INITIAL_PORTFOLIO_BALANCE = 10_000.00
 PORTFOLIO_CURRENCY = CURRENCY
+
+# Paper betting automation (simulated only — no real funds).
+PAPER_MIN_EV_PCT = 2.0              # minimum model edge over best price
+PAPER_MAX_BETS_PER_DAY = 5          # daily placement cap
+PAPER_KELLY_FRACTION = 0.25         # quarter-Kelly staking
+PAPER_MAX_STAKE_PCT = 0.05          # per-bet cap: 5% of current balance
+PAPER_MIN_STAKE = 10.0              # ZAR floor per bet
+PAPER_MIN_ODDS = 1.20               # reject near-certain prices
+PAPER_MAX_ODDS = 6.00               # reject longshots
+PAPER_PLACEMENT_HORIZON_DAYS = 14   # fixtures considered for placement
 MONTHLY_BUDGET = 0.0
 
 # --------------------------------------------------------------------------- #

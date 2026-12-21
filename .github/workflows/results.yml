@@ -51,6 +51,14 @@ jobs:
         run: |
           python -m backend.main backtest --test-ratio 0.1
 
+      - name: Settle paper portfolio
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          python -m backend.main portfolio-settle
+
       - name: Upload evaluation artefact
         uses: actions/upload-artifact@v4
         with:

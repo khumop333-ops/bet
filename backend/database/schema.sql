@@ -122,7 +122,8 @@ create table if not exists paper_bets (
                     check (status in ('pending','won','lost','void')),
     pnl             numeric(12,2) default 0,
     settled_at      timestamptz,
-    ledger_id       text unique                  -- local portfolio transaction id
+    ledger_id       text unique,                 -- local portfolio transaction id
+    match_key       text                        -- "date|home|away" natural key
 );
 
 create index if not exists idx_bets_status on paper_bets (status, placed_at);

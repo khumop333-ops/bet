@@ -72,6 +72,13 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python -m backend.main sync-predictions
 
+      - name: Place paper value bets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python -m backend.main portfolio-place
+
       - name: Upload prediction artefact
         uses: actions/upload-artifact@v4
         with:
