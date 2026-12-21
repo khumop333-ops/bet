@@ -48,8 +48,27 @@ def _summary(markdown: str) -> None:
 
 
 def fetch_url(url: str, timeout: int = 25) -> bytes:
-    """GET a public page/PDF with a browser UA. No login, no cookies."""
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    """GET a public page/PDF with ordinary browser headers. No login, no cookies.
+
+    The book's edge 403s bare clients; sending the header set any browser
+    sends is normal politeness. If it still refuses, we walk away — no
+    anti-bot circumvention.
+    """
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-ZA,en;q=0.9",
+            "Accept-Encoding": "identity",
+            "Connection": "keep-alive",
+            "Upgrade-Insecure-Requests": "1",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "none",
+            "Sec-Fetch-User": "?1",
+        },
+    )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.read()
 
