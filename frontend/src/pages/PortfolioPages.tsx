@@ -1,5 +1,5 @@
 import { DEMO_NOTICE, portfolioSummary, transactions } from "../data/mock";
-import { equityCurve, drawdownCurve } from "../data/mock";
+import { clvRows, drawdownCurve, equityCurve } from "../data/mock";
 import { Badge, FooterNote, LineChart, SectionTitle, StatCard } from "../components/ui";
 
 function PageHead({ title, blurb }: { title: string; blurb: string }) {
@@ -105,6 +105,89 @@ export function PaperPortfolio() {
   );
 }
 
+function ClvSection() {
+  if (clvRows.length === 0) {
+    return (
+      <div className="card">
+        <div className="empty">
+          Awaiting first kickoff — closing lines appear once placed bets are played.
+        </div>
+      </div>
+    );
+  }
+  const closed = clvRows.filter((r) => r.clv_pct != null);
+  const avg = closed.length
+    ? closed.reduce((s, r) => s + (r.clv_pct as number), 0) / closed.length
+    : null;
+  const beat = closed.filter((r) => (r.clv_pct as number) > 0).length;
+  const awaiting = clvRows.filter((r) => r.clv_state === "awaiting_close").length;
+  return (
+    <>
+      <div className="grid grid-3">
+        <StatCard
+          label="Average CLV"
+          value={avg === null ? "—" : `${avg >= 0 ? "+" : ""}${avg.toFixed(2)}%`}
+          tone={avg === null ? undefined : avg >= 0 ? "pos" : "neg"}
+          sub={`${closed.length} closing line${closed.length === 1 ? "" : "s"}`}
+        />
+        <StatCard
+          label="Beat the close"
+          value={closed.length ? `${beat}/${closed.length}` : "—"}
+          tone="acc"
+          sub="took better than the final market price"
+        />
+        <StatCard label="Awaiting close" value={awaiting} sub="kickoff still pending" />
+      </div>
+      <div className="card">
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Fixture</th>
+                <th>Sel</th>
+                <th className="num">Taken</th>
+                <th>Book</th>
+                <th className="num">Close</th>
+                <th className="num">CLV</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody>
+              {clvRows.map((r) => {
+                const parts = (r.match_key ?? "").split("|");
+                const fixture = parts.length === 3 ? `${parts[1]} vs ${parts[2]}` : "—";
+                return (
+                  <tr key={r.ledger_id}>
+                    <td>
+                      {r.match_date} · {fixture}
+                    </td>
+                    <td>{r.selection}</td>
+                    <td className="num">{r.taken_odds.toFixed(2)}</td>
+                    <td>{r.taken_book}</td>
+                    <td className="num">{r.closing_odds ? r.closing_odds.toFixed(2) : "—"}</td>
+                    <td
+                      className={`num ${r.clv_pct == null ? "" : r.clv_pct >= 0 ? "pos" : "neg"}`}
+                    >
+                      {r.clv_pct == null
+                        ? "—"
+                        : `${r.clv_pct >= 0 ? "+" : ""}${r.clv_pct.toFixed(2)}%`}
+                    </td>
+                    <td>
+                      <Badge tone={r.clv_state === "awaiting_close" ? "info" : "ok"}>
+                        {r.clv_state.replace("_", " ")}
+                      </Badge>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function Performance() {
   return (
     <>
@@ -159,6 +242,9 @@ export function Performance() {
           </table>
         </div>
       </div>
+
+      <SectionTitle>Closing-Line Value</SectionTitle>
+      <ClvSection />
       <FooterNote>{DEMO_NOTICE}</FooterNote>
     </>
   );

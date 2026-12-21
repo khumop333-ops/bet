@@ -8,6 +8,7 @@
  */
 
 import type {
+  ClvRow,
   DataSourceStatus,
   Fixture,
   Transaction,
@@ -351,11 +352,19 @@ async function loadWorkflowRuns(): Promise<WorkflowRun[] | undefined> {
   return runs.length ? runs : undefined;
 }
 
+async function loadClv(): Promise<ClvRow[] | undefined> {
+  const rows = await sbSelect<ClvRow>("clv_view", {
+    order: "match_date.asc",
+    limit: 200,
+  });
+  return rows.length ? rows : undefined;
+}
+
 export async function loadLiveData(): Promise<boolean> {
   if (!supabaseConfigured) return false;
   let applied = false;
   try {
-    const [fixtures, valueBets, movers, transactions, equity, dataSources, workflowRuns] =
+    const [fixtures, valueBets, movers, transactions, equity, dataSources, workflowRuns, clvRows] =
       await Promise.all([
         loadFixtures().catch(() => undefined),
         loadValueBets().catch(() => undefined),
@@ -364,6 +373,7 @@ export async function loadLiveData(): Promise<boolean> {
         loadEquity().catch(() => undefined),
         loadDataSources().catch(() => undefined),
         loadWorkflowRuns().catch(() => undefined),
+        loadClv().catch(() => undefined),
       ]);
     applyLive({
       notice:
@@ -375,8 +385,11 @@ export async function loadLiveData(): Promise<boolean> {
       equity,
       dataSources,
       workflowRuns,
+      clvRows,
     });
-    applied = Boolean(fixtures || valueBets || movers || transactions || equity || dataSources || workflowRuns);
+    applied = Boolean(
+      fixtures || valueBets || movers || transactions || equity || dataSources || workflowRuns || clvRows,
+    );
   } catch {
     return false;
   }
