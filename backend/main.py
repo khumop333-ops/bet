@@ -518,7 +518,9 @@ def cmd_fetch_live_odds(args: argparse.Namespace) -> int:
         fetch_sport_odds,
         sync_live_odds,
     )
-    from .notifications.ntfy import send_notice
+    from .database.connection import get_client
+    from .database.sync import is_configured
+    from .notifications.ntfy import send_notification
 
     if not is_configured():
         print("Supabase is not configured (set SUPABASE_URL + service key) — skipping.")
@@ -531,7 +533,7 @@ def cmd_fetch_live_odds(args: argparse.Namespace) -> int:
             "(add it to the repo secrets)."
         )
         print(msg)
-        send_notice("daily_update", "Live odds skipped", msg)
+        _try_send(send_notification, title="EdgeFootball AI - Live Odds", message=msg)
         return 0
 
     client = get_client()
@@ -549,7 +551,11 @@ def cmd_fetch_live_odds(args: argparse.Namespace) -> int:
 
     if not events_by_code:
         print("live odds: no sports fetched — nothing stored.")
-        send_notice("daily_update", "Live odds pull failed", "No sport could be fetched.")
+        _try_send(
+            send_notification,
+            title="EdgeFootball AI - Live Odds",
+            message="Live odds pull failed: no sport could be fetched.",
+        )
         return 1
 
     stats = sync_live_odds(client, events_by_code)
@@ -561,7 +567,7 @@ def cmd_fetch_live_odds(args: argparse.Namespace) -> int:
     if remaining is not None:
         line += f", API credits remaining {remaining}"
     print(line)
-    send_notice("daily_update", "Live odds pull", line)
+    _try_send(send_notification, title="EdgeFootball AI - Live Odds", message=line)
     return 0
 
 
