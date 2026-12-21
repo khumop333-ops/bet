@@ -86,6 +86,7 @@ compare-odds       Bookmaker comparison / +EV value scan
 fetch-live-odds    Pull live h2h prices from The Odds API (11 majors)
 portfolio-place    Place paper value bets (quarter-Kelly, simulated)
 portfolio-settle   Settle pending paper bets against results
+local-odds-scan    Hollywoodbets public fixture prices vs signals (experiment)
 ```
 
 ### Frontend (`frontend/`) — the terminal
@@ -113,10 +114,12 @@ data yet:
 | `predictions.yml` | 08:00 daily | Train + predict + morning report + paper bets |
 | `results.yml` | 23:30 daily | Settle results + backtest + paper settlement |
 | `weekly_training.yml` | Sun 20:00 | Retrain all engines + weekly report |
+| `odds_check.yml` | 23:45 daily | Live-odds API pull + availability notice |
+| `local_odds.yml` | manual (dispatch) | Hollywoodbets local-price scan — EXPERIMENT, not scheduled |
 
 ### Tests (`tests/`)
 
-142 tests covering the specification's worked EV example, Dixon-Coles τ values, shrinkage,
+148 tests covering the specification's worked EV example, Dixon-Coles τ values, shrinkage,
 margin/de-vig maths, settlement, portfolio ledger, cleaning pipeline, and every ntfy message
 format — with zero live network calls.
 
