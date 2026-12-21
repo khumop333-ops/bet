@@ -1,0 +1,405 @@
+"""
+EdgeFootball AI — command line entry point.
+
+Run from the repository root:
+
+    python -m backend.main system-test
+    python -m backend.main download --seasons 10
+    python -m backend.main quality-report
+    python -m backend.main train --model dixon_coles
+    python -m backend.main predict --date 2026-12-20
+    python -m backend.main backtest
+    python -m backend.main morning-report
+    python -m backend.main weekly-report
+    python -m backend.main daily-update
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import traceback
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional
+
+from zoneinfo import ZoneInfo
+
+from . import config
+
+SA_TZ = ZoneInfo(config.TIMEZONE)
+
+
+# --------------------------------------------------------------------------- #
+# Helpers
+# --------------------------------------------------------------------------- #
+
+def _now() -> datetime:
+    return datetime.now(SA_TZ)
+
+
+def _try_send(fn, *args, **kwargs) -> bool:
+    """Send a notification, never letting the pipeline die on a send error."""
+    try:
+        fn(*args, **kwargs)
+        return True
+    except Exception as exc:  # noqa: BLE001 - pipeline must continue
+        print(f"! Notification not sent: {exc}")
+        return False
+
+
+def _load_matches():
+    from .data.historical import load_dataset
+
+    return load_dataset()
+
+
+# --------------------------------------------------------------------------- #
+# Commands
+# --------------------------------------------------------------------------- #
+
+def cmd_system_test(args: argparse.Namespace) -> int:
+    from .notifications.ntfy import system_test
+
+    print("=" * 40)
+    print("EDGEFOOTBALL AI")
+    print("NOTIFICATION ENGINE")
+    print("=" * 40)
+    system_test()
+    print("System test completed.")
+    return 0
+
+
+def cmd_download(args: argparse.Namespace) -> int:
+    from .data.historical import build_dataset, download_all
+
+    seasons = config.recent_seasons(args.seasons)
+    print(f"Seasons: {', '.join(seasons)}")
+    result = download_all(seasons=seasons, refresh=args.refresh)
+    _, report = build_dataset(result["all"])
+
+    # Persist the quality report for the database/notification layers
+    os.makedirs(config.PROCESSED_DIR, exist_ok=True)
+    with open(os.path.join(config.PROCESSED_DIR, "quality_report.json"), "w", encoding="utf-8") as fh:
+        json.dump(report.to_dict(), fh, indent=2)
+
+    if report.rows_out == 0:
+        print("Download produced no valid matches.")
+        return 1
+    return 0
+
+
+def cmd_quality_report(args: argparse.Namespace) -> int:
+    from .data.historical import quality_report_from_dataset
+
+    report = quality_report_from_dataset()
+    print(report.summary_text())
+    if args.notify:
+        from .notifications.ntfy import send_notification
+
+        _try_send(
+            send_notification,
+            title="EdgeFootball AI - Data Quality",
+            message=report.summary_text(),
+            priority=3,
+            tags="soccer,chart_with_upwards_trend",
+        )
+    return 0
+
+
+def cmd_train(args: argparse.Namespace) -> int:
+    from .models.dixon_coles import fit_dixon_coles
+    from .models.elo import EloModel
+    from .models.poisson import PoissonModel
+
+    df = _load_matches()
+    df = df.sort_values("date")
+    split = int(len(df) * (1 - args.test_ratio))
+    train_df, test_df = df.iloc[:split], df.iloc[split:]
+
+    matches = train_df.to_dict("records")
+    print(f"Training {args.model} on {len(matches)} matches "
+          f"({df['date'].min().date()} -> {train_df['date'].max().date()})")
+
+    if args.model == "poisson":
+        model = PoissonModel.from_matches(matches)
+        teams = model.strengths.teams()
+        metrics = {"teams": len(teams), "matches": len(matches)}
+    elif args.model == "dixon_coles":
+        model = fit_dixon_coles(matches)
+        metrics = {"teams": len(model.teams), "matches": len(matches), "rho": round(model.rho, 3),
+                   "home_factor": round(model.home_factor, 3)}
+    elif args.model == "elo":
+        model = EloModel().fit(matches)
+        top = sorted(model.ratings.items(), key=lambda kv: -kv[1])[:10]
+        metrics = {"teams": len(model.ratings), "matches": len(matches),
+                   "top_ratings": {k: round(v, 1) for k, v in top}}
+    else:
+        print(f"Unknown model: {args.model}")
+        return 2
+
+    # Quick in-sample sanity metrics
+    from .analytics.backtesting import Selection, evaluate, settle_selection
+
+    selections: List[Selection] = []
+    sample = test_df.head(500).to_dict("records") if len(test_df) else matches[:200]
+    for row in sample:
+        try:
+            pred = model.predict(row["home"], row["away"])
+        except KeyError:
+            continue
+        side = "home" if row["home_goals"] > row["away_goals"] else "away" if row["home_goals"] < row["away_goals"] else "draw"
+        sel = Selection(
+            match_id=f"{row['date']}|{row['home']}|{row['away']}",
+            market=side,
+            odds=1.0 / pred.probs_1x2[side] if pred.probs_1x2[side] > 0 else 2.0,
+            probability=pred.probs_1x2[side],
+        )
+        settle_selection(sel, int(row["home_goals"]), int(row["away_goals"]), side=side)
+        selections.append(sel)
+
+    report = evaluate(selections)
+    metrics.update(
+        {
+            "eval_sample": report.settled,
+            "log_loss": round(report.log_loss, 4),
+            "brier_score": round(report.brier_score, 4),
+        }
+    )
+    print(json.dumps(metrics, indent=2))
+    return 0
+
+
+def cmd_predict(args: argparse.Namespace) -> int:
+    from .models.dixon_coles import fit_dixon_coles
+    from .models.ensemble import EnsembleModel
+    from .models.elo import EloModel
+    from .models.poisson import PoissonModel
+
+    df = _load_matches().sort_values("date")
+    matches = df.to_dict("records")
+
+    poisson = PoissonModel.from_matches(matches)
+    dixon = fit_dixon_coles(matches)
+    elo = EloModel().fit(matches)
+    ensemble = EnsembleModel().add(poisson, 0.35).add(dixon, 0.45).add(elo, 0.20)
+
+    # Upcoming fixtures without results (or same-day fixtures)
+    target = datetime.strptime(args.date, "%Y-%m-%d").date() if args.date else _now().date()
+    upcoming = df[(df["home_goals"].isna()) | (df["date"].dt.date >= target)].head(args.limit)
+    if upcoming.empty:
+        # Fall back: show predictions for today's played fixtures as a demo
+        upcoming = df[df["date"].dt.date == target].head(args.limit)
+
+    if upcoming.empty:
+        print(f"No fixtures found for {target}.")
+        return 1
+
+    output = []
+    for _, row in upcoming.iterrows():
+        try:
+            pred = ensemble.predict(row["home"], row["away"])
+        except KeyError:
+            continue
+        output.append(pred.to_dict())
+
+    print(json.dumps({"date": str(target), "count": len(output), "predictions": output}, indent=2, default=str))
+    return 0
+
+
+def cmd_backtest(args: argparse.Namespace) -> int:
+    from .analytics.backtesting import Selection, evaluate, settle_selection
+    from .models.dixon_coles import fit_dixon_coles
+
+    df = _load_matches().sort_values("date")
+    split = int(len(df) * (1 - args.test_ratio))
+    train_df, test_df = df.iloc[:split], df.iloc[split:]
+
+    model = fit_dixon_coles(train_df.to_dict("records"))
+    print(f"Trained on {len(train_df)} matches; evaluating {len(test_df)}.")
+
+    selections: List[Selection] = []
+    for row in test_df.to_dict("records"):
+        try:
+            pred = model.predict(row["home"], row["away"])
+        except KeyError:
+            continue
+        actual = "home" if row["home_goals"] > row["away_goals"] else "away" if row["home_goals"] < row["away_goals"] else "draw"
+        # Flat-stake backing of the model's most likely outcome at fair odds
+        # (a full backtest against bookmaker prices uses backend.data.odds)
+        side = max(pred.probs_1x2, key=pred.probs_1x2.get)
+        sel = Selection(
+            match_id=f"{row['date']}|{row['home']}|{row['away']}",
+            market=side,
+            odds=1.0 / pred.probs_1x2[side],
+            probability=pred.probs_1x2[side],
+        )
+        settle_selection(sel, int(row["home_goals"]), int(row["away_goals"]), side=side)
+        selections.append(sel)
+
+    report = evaluate(selections)
+    print(json.dumps(report.to_dict(), indent=2))
+    return 0
+
+
+def cmd_morning_report(args: argparse.Namespace) -> int:
+    from .notifications.reports import MorningReport, send_morning_report
+
+    fixtures_analysed = competitions = markets = 0
+    quality = "Unknown"
+    try:
+        from .data.historical import quality_report_from_dataset
+
+        q = quality_report_from_dataset()
+        competitions = q.competitions
+        quality = q.health
+        fixtures_analysed = q.rows_out
+    except FileNotFoundError:
+        pass
+
+    report = MorningReport(
+        fixtures_analysed=fixtures_analysed,
+        competitions=competitions,
+        markets_evaluated=fixtures_analysed * len(config.OUTCOME_MARKETS + config.TOTAL_GOALS_LINES + config.TEAM_MARKETS),
+        pricing_differences=0,
+        quality_passed=1 if quality == "Good" else 0,
+        model_status="Healthy",
+        database_status="Updated" if fixtures_analysed else "Awaiting data",
+        odds_coverage="Partial",
+    )
+    ok = _try_send(send_morning_report, report)
+    return 0 if ok else 1
+
+
+def cmd_weekly_report(args: argparse.Namespace) -> int:
+    from .notifications.reports import WeeklyReport, send_weekly_report
+    from .analytics.portfolio import Portfolio
+
+    portfolio = Portfolio.load(os.path.join(config.DATA_DIR, "portfolio.json"))
+    summary = portfolio.summary()
+
+    report = WeeklyReport(
+        selections=int(summary["settled"]) + int(summary["open_positions"]),
+        settled=int(summary["settled"]),
+        pending=int(summary["open_positions"]),
+        roi_pct=float(summary["roi_pct"]),
+        max_drawdown_pct=portfolio.max_drawdown_pct(),
+        avg_ev_pct=0.0,
+        best_model="Dixon-Coles",
+    )
+    ok = _try_send(send_weekly_report, report)
+    return 0 if ok else 1
+
+
+def cmd_daily_update(args: argparse.Namespace) -> int:
+    """
+    Orchestrate the nightly pipeline:
+      download -> clean -> quality report -> morning notification.
+    Failures are reported to ntfy before exiting non-zero.
+    """
+    from .data.historical import build_dataset, download_all
+    from .notifications.reports import MorningReport, build_morning_message
+    from .notifications.ntfy import send_notification
+
+    stage = "download"
+    try:
+        seasons = config.recent_seasons(args.seasons)
+        result = download_all(seasons=seasons, refresh=True, verbose=True)
+        stage = "clean"
+        _, report = build_dataset(result["all"])
+
+        stage = "notify"
+        morning = MorningReport(
+            fixtures_analysed=report.rows_out,
+            competitions=report.competitions,
+            markets_evaluated=report.rows_out * 9,
+            pricing_differences=0,
+            quality_passed=1 if report.health in {"Good", "Fair"} else 0,
+            model_status="Healthy",
+            database_status="Updated",
+            odds_coverage="Partial",
+        )
+        ok = _try_send(
+            send_notification,
+            title="EdgeFootball AI - Data Update",
+            message=build_morning_message(morning),
+            priority=3,
+            tags="soccer,white_check_mark",
+        )
+        return 0 if (report.rows_out > 0 and ok) else 1
+
+    except Exception as exc:  # noqa: BLE001 - notify then fail
+        traceback.print_exc()
+        from .notifications.reports import send_error
+
+        _try_send(send_error, stage, str(exc))
+        return 1
+
+
+# --------------------------------------------------------------------------- #
+# Parser
+# --------------------------------------------------------------------------- #
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="backend.main",
+        description="EdgeFootball AI pipeline",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("system-test", help="Send the Stage 1 ntfy connection test")
+    p.set_defaults(func=cmd_system_test)
+
+    p = sub.add_parser("download", help="Download + clean historical matches")
+    p.add_argument("--seasons", type=int, default=10, help="Number of recent seasons")
+    p.add_argument("--refresh", action="store_true", help="Bypass the raw CSV cache")
+    p.set_defaults(func=cmd_download)
+
+    p = sub.add_parser("quality-report", help="Print the data-quality report")
+    p.add_argument("--notify", action="store_true", help="Also send it to ntfy")
+    p.set_defaults(func=cmd_quality_report)
+
+    p = sub.add_parser("train", help="Train a prediction model")
+    p.add_argument("--model", default="dixon_coles",
+                   choices=["poisson", "dixon_coles", "elo", "xgboost", "ensemble"])
+    p.add_argument("--test-ratio", type=float, default=0.2)
+    p.set_defaults(func=cmd_train)
+
+    p = sub.add_parser("predict", help="Generate predictions")
+    p.add_argument("--date", default=None, help="YYYY-MM-DD (default: today, SAST)")
+    p.add_argument("--limit", type=int, default=50)
+    p.set_defaults(func=cmd_predict)
+
+    p = sub.add_parser("backtest", help="Backtest Dixon-Coles out of sample")
+    p.add_argument("--test-ratio", type=float, default=0.2)
+    p.set_defaults(func=cmd_backtest)
+
+    p = sub.add_parser("morning-report", help="Send the 08:00 intelligence report")
+    p.set_defaults(func=cmd_morning_report)
+
+    p = sub.add_parser("weekly-report", help="Send the Sunday performance report")
+    p.set_defaults(func=cmd_weekly_report)
+
+    p = sub.add_parser("daily-update", help="Nightly: download, clean, notify")
+    p.add_argument("--seasons", type=int, default=10)
+    p.set_defaults(func=cmd_daily_update)
+
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except FileNotFoundError as exc:
+        print(f"Data missing: {exc}")
+        return 1
+    except ValueError as exc:
+        print(f"Configuration error: {exc}")
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

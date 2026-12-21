@@ -1,0 +1,1 @@
+"""EdgeFootball AI — test suite."""
