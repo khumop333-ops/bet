@@ -64,6 +64,23 @@ FOOTBALL_DATA_SEASONS_PATH = "mmz4281"
 
 # Optional API providers (set in GitHub Secrets when activated)
 API_FOOTBALL_KEY_ENV = "API_FOOTBALL_KEY"
+ODDS_API_KEY_ENV = "ODDS_API_KEY"
+
+# football-data competition code → the-odds-api.com sport key.
+# 11 majors daily = ~330 of the500 free monthly credits.
+LIVE_ODDS_SPORTS: Dict[str, str] = {
+    "E0": "soccer_epl",
+    "E1": "soccer_efl_championship",
+    "SP1": "soccer_spain_la_liga",
+    "BL1": "soccer_germany_bundesliga",
+    "SA": "soccer_italy_serie_a",
+    "FL1": "soccer_france_ligue_one",
+    "N1": "soccer_netherlands_eredivisie",
+    "P1": "soccer_portugal_primeira_liga",
+    "B1": "soccer_belgium_pro_league",
+    "T1": "soccer_turkey_super_lig",
+    "SC0": "soccer_scotland_premiership",
+}
 SUPABASE_URL_ENV = "SUPABASE_URL"
 SUPABASE_KEY_ENV = "SUPABASE_SERVICE_KEY"
 

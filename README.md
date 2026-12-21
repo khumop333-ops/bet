@@ -83,6 +83,7 @@ sync               Push dataset + ledger to Supabase
 sync-predictions   Push the prediction set to Supabase
 sync-odds          Push recent bookmaker odds to Supabase
 compare-odds       Bookmaker comparison / +EV value scan
+fetch-live-odds    Pull live h2h prices from The Odds API (11 majors)
 portfolio-place    Place paper value bets (quarter-Kelly, simulated)
 portfolio-settle   Settle pending paper bets against results
 ```
@@ -90,7 +91,10 @@ portfolio-settle   Settle pending paper bets against results
 ### Frontend (`frontend/`) — the terminal
 
 React 18 + TypeScript + Vite PWA, dark financial-terminal theme, ZAR/SAST formatting,
-offline service worker, and the full navigation from the specification:
+offline service worker, and the full navigation from the specification. The dashboard
+reads **live Supabase tables** at boot (publishable key, RLS public-SELECT on the
+dashboard views only) and falls back to demo placeholders wherever a section has no
+data yet:
 
 - **Overview** — command center with morning briefing, value signals, equity snapshot
 - **Market Intelligence** — scanner, international odds grid, price movement, consensus, watchlist
@@ -109,10 +113,11 @@ offline service worker, and the full navigation from the specification:
 | `predictions.yml` | 08:00 daily | Train + predict + morning report + paper bets |
 | `results.yml` | 23:30 daily | Settle results + backtest + paper settlement |
 | `weekly_training.yml` | Sun 20:00 | Retrain all engines + weekly report |
+| `deploy.yml` | on push to main | Trigger Vercel production deployment (needs `VERCEL_TOKEN`) |
 
 ### Tests (`tests/`)
 
-94 tests covering the specification's worked EV example, Dixon-Coles τ values, shrinkage,
+142 tests covering the specification's worked EV example, Dixon-Coles τ values, shrinkage,
 margin/de-vig maths, settlement, portfolio ledger, cleaning pipeline, and every ntfy message
 format — with zero live network calls.
 
