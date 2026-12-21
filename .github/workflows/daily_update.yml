@@ -100,4 +100,15 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: |
-          python -m backend.main fetch-live-odds
+          set -o pipefail
+          python -m backend.main fetch-live-odds 2>&1 | tee odds-output.txt
+
+      - name: Publish live-odds log
+        if: always()
+        run: |
+          {
+            echo "### fetch-live-odds"
+            echo '```'
+            cat odds-output.txt 2>/dev/null || echo "(no output captured)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,46 @@
+name: Live Odds Check
+
+# Manual, single-purpose verification of the The Odds API pull — runs only
+# fetch-live-odds (~30s) instead of the full nightly pipeline, and publishes
+# the output to the run's step summary so the result is readable via API.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  odds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Fetch live odds
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          set -o pipefail
+          python -m backend.main fetch-live-odds 2>&1 | tee odds-output.txt
+
+      - name: Publish log
+        if: always()
+        run: |
+          {
+            echo "### fetch-live-odds"
+            echo '```'
+            cat odds-output.txt 2>/dev/null || echo "(no output captured)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
