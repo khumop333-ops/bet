@@ -110,6 +110,20 @@ export interface DataSourceStatus {
   note: string;
 }
 
+export interface ClvRow {
+  ledger_id: string;
+  match_key: string | null;
+  selection: string;
+  taken_book: string;
+  taken_odds: number;
+  bet_status: string;
+  match_date: string;
+  played: boolean;
+  closing_odds: number | null;
+  clv_pct: number | null;
+  clv_state: string;
+}
+
 export interface WorkflowRun {
   name: string;
   schedule: string;

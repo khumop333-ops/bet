@@ -8,6 +8,7 @@
 
 import type {
   CalibrationBin,
+  ClvRow,
   DataSourceStatus,
   Fixture,
   ModelScore,
@@ -491,6 +492,8 @@ export let upcomingRows: PredictionRow[] = deriveUpcoming(fixtures);
 // Live-data swap — called once by src/services/live.ts before first render.
 // --------------------------------------------------------------------------- #
 
+export let clvRows: ClvRow[] = [];
+
 export interface LivePatch {
   notice?: string;
   fixtures?: Fixture[];
@@ -500,6 +503,7 @@ export interface LivePatch {
   equity?: number[];
   dataSources?: DataSourceStatus[];
   workflowRuns?: WorkflowRun[];
+  clvRows?: ClvRow[];
 }
 
 export function applyLive(patch: LivePatch): void {
@@ -520,4 +524,5 @@ export function applyLive(patch: LivePatch): void {
   }
   if (patch.dataSources?.length) dataSources = patch.dataSources;
   if (patch.workflowRuns?.length) workflowRuns = patch.workflowRuns;
+  if (patch.clvRows?.length) clvRows = patch.clvRows;
 }
