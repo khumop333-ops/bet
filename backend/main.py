@@ -77,12 +77,8 @@ def cmd_download(args: argparse.Namespace) -> int:
     seasons = config.recent_seasons(args.seasons)
     print(f"Seasons: {', '.join(seasons)}")
     result = download_all(seasons=seasons, refresh=args.refresh)
+    # build_dataset persists matches.csv and quality_report.json
     _, report = build_dataset(result["all"])
-
-    # Persist the quality report for the database/notification layers
-    os.makedirs(config.PROCESSED_DIR, exist_ok=True)
-    with open(os.path.join(config.PROCESSED_DIR, "quality_report.json"), "w", encoding="utf-8") as fh:
-        json.dump(report.to_dict(), fh, indent=2)
 
     if report.rows_out == 0:
         print("Download produced no valid matches.")

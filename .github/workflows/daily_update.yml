@@ -48,3 +48,31 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: |
           python -m backend.main daily-update --seasons 10
+
+      - name: Publish quality summary
+        if: always()
+        run: |
+          if [ -f data/processed/quality_report.json ]; then
+            python - <<'PY'
+          import json, os
+          r = json.load(open("data/processed/quality_report.json"))
+          rejected = r["duplicates_removed"] + r["invalid_scores"]
+          line = (
+              f"Matches downloaded: {r['rows_in']:,} · Valid: {r['rows_out']:,} · "
+              f"Rejected: {rejected:,} · Teams: {r['teams']:,} · "
+              f"Competitions: {r['competitions']} · Health: {r['health']}"
+          )
+          print(f"::notice title=Data Collection Report::{line}")
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write("## Data Collection Report\n\n")
+                  fh.write("| Metric | Value |\n|---|---|\n")
+                  for key in ("rows_in", "rows_out", "duplicates_removed",
+                              "invalid_scores", "teams", "competitions",
+                              "health", "date_min", "date_max"):
+                      fh.write(f"| {key} | {r.get(key, '—')} |\n")
+          PY
+          else
+            echo "::warning::quality_report.json not found — data engine did not complete"
+          fi
