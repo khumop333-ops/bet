@@ -2,7 +2,7 @@
 
 ### International Football Intelligence & Analytics Platform
 
-**Project version:** 0.1.0 · **Development status:** 🟢 In development (Stage 15 — production testing)
+**Project version:** 0.1.0 · **Development status:** 🟢 All core stages complete (Stage 10 — international odds — in progress)
 **Monthly budget:** R0 · **Device:** Android · **Deployment:** Cloud (GitHub Actions + Cloudflare Pages)
 **Notification provider:** ntfy · **Database:** Supabase (schema ready)
 
@@ -222,7 +222,7 @@ Optional ML extras: `.venv/bin/pip install -r backend/requirements-ml.txt`
 | 12 | Automatic fixture predictions | ✅ CLI + workflow |
 | 13 | Portfolio analytics | ✅ paper ledger |
 | 14 | Automated reporting | ✅ morning/weekly reports |
-| 15 | Production testing | ⬜ |
+| 15 | Production testing | ✅ |
 
 ---
 
