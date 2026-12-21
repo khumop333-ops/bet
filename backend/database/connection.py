@@ -69,6 +69,14 @@ class SupabaseClient:
 
     # ------------------------------------------------------------------ #
 
+    @staticmethod
+    def _filter_literal(value: Any) -> str:
+        """Quote text values for PostgREST filters (numbers stay bare)."""
+        if isinstance(value, str):
+            escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+            return f'"{escaped}"'
+        return str(value)
+
     def select(
         self,
         table: str,
@@ -80,18 +88,40 @@ class SupabaseClient:
         params: Dict[str, str] = {"select": columns}
         for key, value in (filters or {}).items():
             if isinstance(value, (list, tuple)):
-                params[key] = f"in.({','.join(str(v) for v in value)})"
+                literals = ",".join(self._filter_literal(v) for v in value)
+                params[key] = f"in.({literals})"
             else:
-                params[key] = f"eq.{value}"
+                params[key] = f"eq.{self._filter_literal(value)}"
         if order:
             params["order"] = order
         if limit is not None:
             params["limit"] = str(limit)
         return self._request("GET", f"/rest/v1/{table}", params=params) or []
 
-    def insert(self, table: str, rows: List[Dict[str, Any]], upsert: bool = False) -> Any:
-        headers = {"Prefer": "resolution=merge-duplicates" if upsert else "return=representation"}
-        return self._request("POST", f"/rest/v1/{table}", body=rows, headers=headers)
+    def insert(
+        self,
+        table: str,
+        rows: List[Dict[str, Any]],
+        upsert: bool = False,
+        on_conflict: Optional[str] = None,
+        returning: str = "representation",
+    ) -> Any:
+        """
+        Insert (or upsert) rows.
+
+        upsert=True issues `Prefer: resolution=merge-duplicates`; pass
+        on_conflict="col1,col2" to target a natural unique key instead of
+        the primary key. returning="minimal" keeps payloads small for
+        bulk syncs.
+        """
+        prefer = f"return={returning}"
+        if upsert:
+            prefer = f"resolution=merge-duplicates, {prefer}"
+        headers = {"Prefer": prefer}
+        params: Dict[str, str] = {}
+        if on_conflict:
+            params["on_conflict"] = on_conflict
+        return self._request("POST", f"/rest/v1/{table}", params=params, body=rows, headers=headers)
 
     def update(self, table: str, match: Dict[str, Any], values: Dict[str, Any]) -> Any:
         params = {k: f"eq.{v}" for k, v in match.items()}
