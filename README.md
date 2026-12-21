@@ -2,7 +2,7 @@
 
 ### International Football Intelligence & Analytics Platform
 
-**Project version:** 0.1.0 · **Development status:** 🟢 All core stages complete (Stage 10 — international odds — in progress)
+**Project version:** 0.1.0 · **Development status:** 🟢 All 15 stages complete
 **Monthly budget:** R0 · **Device:** Android · **Deployment:** Cloud (GitHub Actions + Cloudflare Pages)
 **Notification provider:** ntfy · **Database:** Supabase (schema ready)
 
@@ -70,15 +70,19 @@
 **CLI** — `python -m backend.main …`:
 
 ```text
-system-test      Send the Stage 1 ntfy connection test
-download         Download + clean 10 seasons of matches
-quality-report   Print the data-quality report
-train            Train poisson | dixon_coles | elo | xgboost
-predict          Generate today's predictions (JSON)
-backtest         Out-of-sample Dixon-Coles evaluation
-morning-report   08:00 SAST intelligence notification
-weekly-report    Sunday performance notification
-daily-update     Nightly: download → clean → notify
+system-test        Send the Stage 1 ntfy connection test
+download           Download + clean 10 seasons of matches
+quality-report     Print the data-quality report
+train              Train poisson | dixon_coles | elo | xgboost
+predict            Generate today's predictions (JSON + artefact)
+backtest           Out-of-sample Dixon-Coles evaluation
+morning-report     08:00 SAST intelligence notification
+weekly-report      Sunday performance notification
+daily-update       Nightly: download → clean → notify
+sync               Push dataset + ledger to Supabase
+sync-predictions   Push the prediction set to Supabase
+sync-odds          Push recent bookmaker odds to Supabase
+compare-odds       Bookmaker comparison / +EV value scan
 ```
 
 ### Frontend (`frontend/`) — the terminal
@@ -217,7 +221,7 @@ Optional ML extras: `.venv/bin/pip install -r backend/requirements-ml.txt`
 | 07 | Automated fair odds calculation | ✅ |
 | 08 | Historical backtesting | ✅ |
 | 09 | Professional frontend | ✅ (PWA build) |
-| 10 | International odds integration | 🟡 historical columns live |
+| 10 | International odds integration | ✅ (comparison engine + DB sync) |
 | 11 | Machine learning | ✅ opt-in engine |
 | 12 | Automatic fixture predictions | ✅ CLI + workflow |
 | 13 | Portfolio analytics | ✅ paper ledger |

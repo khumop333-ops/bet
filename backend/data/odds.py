@@ -23,11 +23,6 @@ def extract_opening_odds(df: pd.DataFrame) -> pd.DataFrame:
         match_id, date, home, away, bookmaker, market, odds_open, odds_close
     """
     rows: List[Dict] = []
-    has_close = any(
-        cols.get("home_close") in df.columns
-        for cols in config.BOOKMAKER_COLUMNS.values()
-        if cols.get("home_close")
-    )
 
     for idx, row in df.iterrows():
         base = {
@@ -40,23 +35,21 @@ def extract_opening_odds(df: pd.DataFrame) -> pd.DataFrame:
         for bookmaker, cols in config.BOOKMAKER_COLUMNS.items():
             if cols["home"] not in df.columns:
                 continue
-            odds_home = row.get(cols["home"])
-            odds_draw = row.get(cols["draw"])
-            odds_away = row.get(cols["away"])
-            if pd.isna(odds_home):
-                continue
-            close_home = row.get(cols.get("home_close", ""), None) if has_close else None
-
-            for market, value in (("home", odds_home), ("draw", odds_draw), ("away", odds_away)):
+            for market in ("home", "draw", "away"):
+                value = row.get(cols[market])
                 if pd.isna(value):
                     continue
+                close_key = cols.get(f"{market}_close")
+                close_value = row.get(close_key) if close_key else None
+                if close_value is None or pd.isna(close_value):
+                    close_value = None
                 entry = dict(base)
                 entry.update(
                     {
                         "bookmaker": bookmaker,
                         "market": market,
                         "odds_open": float(value),
-                        "odds_close": float(close_home) if market == "home" and close_home is not None and not pd.isna(close_home) else None,
+                        "odds_close": float(close_value) if close_value is not None else None,
                     }
                 )
                 rows.append(entry)
