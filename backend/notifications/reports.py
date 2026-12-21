@@ -46,6 +46,19 @@ class WeeklyReport:
     best_model: str = "Dixon-Coles"
 
 
+@dataclass
+class DataReport:
+    """Inputs for the post-download data collection report (Stage 2)."""
+
+    seasons: int = 0
+    competitions: int = 0
+    matches_downloaded: int = 0
+    valid_matches: int = 0
+    rejected_records: int = 0
+    teams: int = 0
+    health: str = "Unknown"
+
+
 def _now() -> datetime:
     return datetime.now(TIMEZONE)
 
@@ -86,6 +99,26 @@ def build_weekly_message(report: WeeklyReport) -> str:
     )
 
 
+def build_data_report_message(report: DataReport) -> str:
+    verdict = (
+        "Ready for model development."
+        if report.health in {"Good", "Fair"}
+        else "Data issues detected — investigating."
+    )
+    return (
+        f"⚽ {APP_NAME.upper()}\n\n"
+        "DATA COLLECTION REPORT\n\n"
+        f"Historical seasons: {report.seasons}\n"
+        f"Competitions: {report.competitions}\n\n"
+        f"Matches downloaded: {report.matches_downloaded:,}\n"
+        f"Valid matches: {report.valid_matches:,}\n"
+        f"Rejected records: {report.rejected_records:,}\n\n"
+        f"Teams identified: {report.teams:,}\n\n"
+        f"Database health: {report.health}\n\n"
+        f"{verdict}"
+    )
+
+
 def build_error_message(stage: str, error: str) -> str:
     now = _now()
     return (
@@ -112,6 +145,15 @@ def send_weekly_report(report: WeeklyReport) -> None:
     send_notification(
         title="EdgeFootball AI - Weekly Performance",
         message=build_weekly_message(report),
+        priority=3,
+        tags="soccer,bar_chart",
+    )
+
+
+def send_data_report(report: DataReport) -> None:
+    send_notification(
+        title="EdgeFootball AI - Data Collection",
+        message=build_data_report_message(report),
         priority=3,
         tags="soccer,bar_chart",
     )
