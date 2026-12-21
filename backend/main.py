@@ -678,6 +678,39 @@ def cmd_portfolio_place(args: argparse.Namespace) -> int:
 
         portfolio = Portfolio.load(portfolio_path)
 
+    if configured and client is not None:
+        # Live fixtures + best prices from the value_bets view — the local
+        # football-data export carries no odds on future rows, so without
+        # this the paper book never sees the live-odds feed.
+        today_iso = today.date().isoformat()
+        horizon_iso = horizon.date().isoformat()
+        for row in client.select("value_bets", order="ev_pct.desc", limit=100):
+            day = str(row.get("match_date") or "")
+            ev = row.get("ev_pct")
+            prob = row.get("model_probability")
+            odds = row.get("odds")
+            if (
+                not (today_iso <= day <= horizon_iso)
+                or ev is None
+                or prob is None
+                or odds is None
+                or float(ev) < args.min_ev
+            ):
+                continue
+            picks.append(
+                {
+                    "date": day,
+                    "home": row.get("home"),
+                    "away": row.get("away"),
+                    "competition": row.get("competition"),
+                    "market": row.get("market"),
+                    "bookmaker": row.get("bookmaker"),
+                    "odds": float(odds),
+                    "model_probability": float(prob),
+                    "ev_pct": float(ev),
+                }
+            )
+
     covered = {tx.match_id for tx in portfolio.transactions}
     today_key = _now().date().isoformat()
     placed_today = sum(
