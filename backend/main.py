@@ -652,18 +652,17 @@ def cmd_portfolio_place(args: argparse.Namespace) -> int:
         if os.getenv("GITHUB_ACTIONS"):
             print(f"::notice title=Paper betting::{message}")
 
-    if fixtures.empty:
-        print(f"No upcoming fixtures in the next {args.days} days — nothing to place.")
-        notice(f"no upcoming fixtures in {args.days} days — skipped")
-        return 0
-
-    ensemble = _production_ensemble(df.to_dict("records"))
-    picks = find_value_bets(
-        fixtures,
-        lambda h, a: ensemble.predict(h, a),
-        min_ev_pct=args.min_ev,
-        limit=args.limit,
-    )
+    # Local scan: only when the export actually holds upcoming rows (CI
+    # downloads a fresh football-data set that contains played games only).
+    picks = []
+    if not fixtures.empty:
+        ensemble = _production_ensemble(df.to_dict("records"))
+        picks = find_value_bets(
+            fixtures,
+            lambda h, a: ensemble.predict(h, a),
+            min_ev_pct=args.min_ev,
+            limit=args.limit,
+        )
 
     portfolio_path = os.path.join(config.DATA_DIR, "portfolio.json")
     configured = is_configured()
@@ -710,6 +709,11 @@ def cmd_portfolio_place(args: argparse.Namespace) -> int:
                     "ev_pct": float(ev),
                 }
             )
+
+    if not picks:
+        print(f"No upcoming fixtures in the next {args.days} days — nothing to place.")
+        notice(f"no upcoming fixtures in {args.days} days — skipped")
+        return 0
 
     covered = {tx.match_id for tx in portfolio.transactions}
     today_key = _now().date().isoformat()
