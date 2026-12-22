@@ -46,15 +46,13 @@ jobs:
 
       - name: Train models and generate predictions
         env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           set -o pipefail
           {
             python -m backend.main train --model dixon_coles &&
-            python -m backend.main predict --limit 100 &&
-            python -m backend.main morning-report
+            python -m backend.main predict --limit 100
           } 2>&1 | tee /tmp/edge.log || {
             echo "::error title=Predictions failed::$(tr '\n' '~' < /tmp/edge.log | tail -c 1400)"
             if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

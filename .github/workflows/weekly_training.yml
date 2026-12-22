@@ -53,12 +53,6 @@ jobs:
           python -m backend.main train --model elo
           python -m backend.main backtest --test-ratio 0.15
 
-      - name: Send weekly performance report
-        env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: |
-          python -m backend.main weekly-report
-
       - name: Upload training artefact
         uses: actions/upload-artifact@v4
         with:
