@@ -8,17 +8,30 @@ function PageHead({ title, blurb }: { title: string; blurb: string }) {
         <h2>◈ {title}</h2>
         <p>{blurb}</p>
       </div>
-      <Badge tone="violet">AI LABORATORY</Badge>
+      <Badge tone="violet">THE PREDICTION ENGINE</Badge>
     </div>
   );
 }
+
+const featureLabel: Record<string, string> = {
+  elo_difficulty_adjusted: "Strength difference (adjusted)",
+  home_elo_advantage: "Home strength advantage",
+  form_5_home: "Home form (last 5)",
+  form_5_away: "Away form (last 5)",
+  rest_days_home: "Home rest days",
+  rest_days_away: "Away rest days",
+  attack_strength_home: "Home attack strength",
+  defence_strength_away: "Away defence strength",
+  xg_diff_last_5: "Expected-goals gap (last 5)",
+  venue: "Venue",
+};
 
 export function PredictionModels() {
   return (
     <>
       <PageHead
-        title="PREDICTION MODELS"
-        blurb="The model registry — statistical engines today, gradient boosting behind the ML flag."
+        title="HOW WE PREDICT"
+        blurb="The set of methods we use to forecast matches — statistical engines now, machine learning optional."
       />
       <div className="grid grid-3">
         {modelScores.map((m) => (
@@ -31,23 +44,23 @@ export function PredictionModels() {
             </div>
             <div className="kv">
               <div className="kv-row">
-                <span className="k">Log loss</span>
-                <span className="v">{m.logLoss.toFixed(4)}</span>
+                <span className="k">Forecast error</span>
+                <span className="v">{m.logLoss.toFixed(4)} <span className="muted">· lower is better</span></span>
               </div>
               <div className="kv-row">
-                <span className="k">Brier score</span>
-                <span className="v">{m.brier.toFixed(4)}</span>
+                <span className="k">Overall guess error</span>
+                <span className="v">{m.brier.toFixed(4)} <span className="muted">· lower is better</span></span>
               </div>
               <div className="kv-row">
-                <span className="k">Calibration ECE</span>
-                <span className="v">{m.ece.toFixed(3)}</span>
+                <span className="k">Honesty score</span>
+                <span className="v">{m.ece.toFixed(3)} <span className="muted">· closer to 0 is better</span></span>
               </div>
               <div className="kv-row">
-                <span className="k">Backtest ROI</span>
+                <span className="k">Practice profit</span>
                 <span className={`v ${m.roiPct >= 0 ? "pos" : "neg"}`}>{m.roiPct >= 0 ? "+" : ""}{m.roiPct.toFixed(2)}%</span>
               </div>
               <div className="kv-row">
-                <span className="k">Evaluation sample</span>
+                <span className="k">Test sample</span>
                 <span className="v">{m.matches.toLocaleString("en-ZA")}</span>
               </div>
             </div>
@@ -55,8 +68,8 @@ export function PredictionModels() {
         ))}
       </div>
       <div className="note">
-        XGBoost remains optional: install <code>backend/requirements-ml.txt</code> in the training
-        workflow to activate Module 06. The statistical engines run with the core dependency set only.
+        XGBoost is still optional: add backend/requirements-ml.txt to the training job to switch on
+        Module 06. The statistical engines run with the basic setup only.
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
     </>
@@ -69,14 +82,14 @@ export function ModelComparison() {
   return (
     <>
       <PageHead
-        title="MODEL COMPARISON"
-        blurb="Head-to-head on identical out-of-sample fixtures — lower log loss wins, ROI breaks ties."
+        title="COMPARE THE METHODS"
+        blurb="Side by side on the same unseen matches — lower forecast error wins, profit breaks ties."
       />
       <div className="grid grid-4">
-        <StatCard label="Best log loss" value={bestLoss.toFixed(4)} tone="pos" sub={modelScores.find((m) => m.logLoss === bestLoss)?.model} />
-        <StatCard label="Best backtest ROI" value={`+${bestRoi.toFixed(2)}%`} tone="acc" sub={modelScores.find((m) => m.roiPct === bestRoi)?.model} />
-        <StatCard label="Evaluation window" value="90 days" sub="1,198 settled selections" />
-        <StatCard label="Ensemble weight" value="35/45/20" sub="Poisson / DC / Elo" tone="info" />
+        <StatCard label="Best forecast error" value={bestLoss.toFixed(4)} tone="pos" sub={modelScores.find((m) => m.logLoss === bestLoss)?.model} />
+        <StatCard label="Best practice profit" value={`+${bestRoi.toFixed(2)}%`} tone="acc" sub={modelScores.find((m) => m.roiPct === bestRoi)?.model} />
+        <StatCard label="Test window" value="90 days" sub="1,198 finished picks" />
+        <StatCard label="Blend weight" value="35/45/20" sub="Poisson / DC / Elo" tone="info" />
       </div>
       <SectionTitle>Leaderboard</SectionTitle>
       <div className="card">
@@ -84,11 +97,11 @@ export function ModelComparison() {
           <table className="data">
             <thead>
               <tr>
-                <th>Model</th>
-                <th className="num">Log loss ↓</th>
-                <th className="num">Brier ↓</th>
-                <th className="num">ECE ↓</th>
-                <th className="num">ROI ↑</th>
+                <th>Method</th>
+                <th className="num">Forecast error ↓</th>
+                <th className="num">Guess error ↓</th>
+                <th className="num">Honesty ↓</th>
+                <th className="num">Profit ↑</th>
                 <th className="num">Matches</th>
                 <th>Verdict</th>
               </tr>
@@ -125,20 +138,20 @@ export function FeatureImportance() {
   return (
     <>
       <PageHead
-        title="FEATURE IMPORTANCE"
-        blurb="What the gradient-boosted engine actually uses — split-gain shares from the latest training run."
+        title="WHAT MATTERS MOST"
+        blurb="What the machine-learning engine actually leans on — the share of influence from the latest training run."
       />
       <div className="grid grid-3">
-        <StatCard label="Features" value={featureImportance.length} sub="numeric only, no leakage columns" />
-        <StatCard label="Training rows" value="3,210" sub="tier-1 leagues, 2 seasons" />
-        <StatCard label="Validation accuracy" value="54.8%" sub="3-class H/D/A" tone="info" />
+        <StatCard label="Factors" value={featureImportance.length} sub="numbers only, no cheating" />
+        <StatCard label="Training rows" value="3,210" sub="top leagues, 2 seasons" />
+        <StatCard label="Check accuracy" value="54.8%" sub="3 outcomes H/D/A" tone="info" />
       </div>
-      <SectionTitle>Split Gain</SectionTitle>
+      <SectionTitle>Influence</SectionTitle>
       <div className="card">
-        <BarList rows={featureImportance.map((f) => ({ label: f.feature, value: f.importance }))} />
+        <BarList rows={featureImportance.map((f) => ({ label: featureLabel[f.feature] ?? f.feature, value: f.importance }))} />
         <div className="note">
-          Elo-difference and form features dominate; raw venue is almost redundant once home Elo
-          advantage is present — consistent with the literature.
+          Team-strength difference and recent form dominate; the venue barely matters once home
+          strength is in — which matches what research says.
         </div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
@@ -154,25 +167,25 @@ export function ProbabilityCalibration() {
   return (
     <>
       <PageHead
-        title="PROBABILITY CALIBRATION"
-        blurb="Do 60% predictions win 60% of the time? Binned reliability across the evaluation set."
+        title="ARE THE CHANCES HONEST?"
+        blurb="When we say 60%, does it win 60% of the time? A check across all our past calls."
       />
       <div className="grid grid-4">
-        <StatCard label="ECE" value={ece.toFixed(3)} tone="pos" sub="lower is better" />
-        <StatCard label="Bins" value={calibrationBins.length} sub="equal-width, 10%" />
-        <StatCard label="Sample" value={calibrationBins.reduce((s, b) => s + b.count, 0).toLocaleString("en-ZA")} sub="settled selections" />
-        <StatCard label="Max deviation" value={`${(Math.max(...calibrationBins.map((b) => Math.abs(b.meanProb - b.observed))) * 100).toFixed(1)}pp`} sub="worst bin" />
+        <StatCard label="Error in chances" value={ece.toFixed(3)} tone="pos" sub="lower is better" />
+        <StatCard label="Buckets" value={calibrationBins.length} sub="ten equal slices" />
+        <StatCard label="Sample" value={calibrationBins.reduce((s, b) => s + b.count, 0).toLocaleString("en-ZA")} sub="finished picks" />
+        <StatCard label="Biggest miss" value={`${(Math.max(...calibrationBins.map((b) => Math.abs(b.meanProb - b.observed))) * 100).toFixed(1)}pp`} sub="worst bucket" />
       </div>
-      <SectionTitle>Reliability Diagram</SectionTitle>
+      <SectionTitle>Honesty Chart</SectionTitle>
       <div className="card">
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>Bin</th>
-                <th className="num">Mean predicted</th>
-                <th className="num">Observed frequency</th>
-                <th className="num">Deviation</th>
+                <th>Bucket</th>
+                <th className="num">Said chance</th>
+                <th className="num">Actually happened</th>
+                <th className="num">Miss</th>
                 <th className="num">Count</th>
                 <th style={{ width: 220 }}>Bar</th>
               </tr>
@@ -205,7 +218,7 @@ export function ProbabilityCalibration() {
             </tbody>
           </table>
         </div>
-        <div className="note">Blue = mean prediction · white tick = observed frequency. Deviations under 1.5pp are noise.</div>
+        <div className="note">Blue = what we predicted · white tick = what actually happened. Misses under 1.5 points are just noise.</div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
     </>
@@ -216,8 +229,8 @@ export function ModelTraining() {
   return (
     <>
       <PageHead
-        title="MODEL TRAINING"
-        blurb="Weekly retraining runs automatically — this panel documents the last run and the schedule."
+        title="KEEPING MODELS FRESH"
+        blurb="Models refresh themselves every week — this panel shows the last run and what's planned."
       />
       <div className="grid grid-2">
         <div className="card">
@@ -228,10 +241,10 @@ export function ModelTraining() {
           <div className="kv">
             <div className="kv-row">
               <span className="k">Triggered</span>
-              <span className="v">2026-12-13 20:00 SAST</span>
+              <span className="v">2026-12-13 20:00 SA time</span>
             </div>
             <div className="kv-row">
-              <span className="k">Workflow</span>
+              <span className="k">Job</span>
               <span className="v">weekly_training.yml</span>
             </div>
             <div className="kv-row">
@@ -243,28 +256,28 @@ export function ModelTraining() {
               <span className="v">34,570</span>
             </div>
             <div className="kv-row">
-              <span className="k">Wall time</span>
+              <span className="k">Time taken</span>
               <span className="v">4m 12s</span>
             </div>
             <div className="kv-row">
-              <span className="k">Next scheduled</span>
-              <span className="v acc">2026-12-27 20:00 SAST</span>
+              <span className="k">Next run</span>
+              <span className="v acc">2026-12-27 20:00 SA time</span>
             </div>
           </div>
         </div>
         <div className="card">
-          <div className="card-title">TRAINING PIPELINE</div>
+          <div className="card-title">TRAINING STEPS</div>
           <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 2, fontSize: 13 }}>
-            <li>Download fresh season CSVs (<code>daily_update</code>)</li>
-            <li>Clean, de-duplicate, validate scores</li>
-            <li>Recompute league strengths (Module 02)</li>
-            <li>Refit Dixon-Coles with time decay; grid-search ρ</li>
-            <li>Replay Elo through the chronological season</li>
-            <li>Backtest out-of-sample; publish metrics</li>
-            <li>Push weekly report to your Android (ntfy)</li>
+            <li>Download fresh season files (daily_update)</li>
+            <li>Clean, de-duplicate, check scores</li>
+            <li>Recalculate league strengths</li>
+            <li>Refit Dixon-Coles with time decay; tune ρ</li>
+            <li>Replay Elo through the season in order</li>
+            <li>Test on unseen matches; publish scores</li>
+            <li>Send weekly report to your phone (ntfy)</li>
           </ol>
           <div className="note">
-            ML training (XGBoost) is a separate opt-in step requiring{" "}
+            Machine-learning training (XGBoost) is a separate optional step that needs{" "}
             <code>backend/requirements-ml.txt</code>.
           </div>
         </div>

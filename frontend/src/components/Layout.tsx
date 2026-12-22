@@ -15,66 +15,66 @@ interface NavGroup {
 /** Navigation mirrors the specification's dashboard structure. */
 export const navGroups: NavGroup[] = [
   {
-    title: "Overview",
-    items: [{ to: "/", label: "Command Center", icon: "◈" }],
+    title: "Home",
+    items: [{ to: "/", label: "Home", icon: "◈" }],
   },
   {
-    title: "Market Intelligence",
+    title: "Finding Good Value",
     items: [
-      { to: "/market/scanner", label: "Market Scanner", icon: "⌕" },
-      { to: "/market/odds", label: "International Odds", icon: "💱" },
-      { to: "/market/movement", label: "Price Movement", icon: "⇅" },
-      { to: "/market/consensus", label: "Market Consensus", icon: "◎" },
-      { to: "/market/watchlist", label: "Watchlist", icon: "★" },
-      { to: "/market/local-odds", label: "Local Odds Desk", icon: "🧮" },
+      { to: "/market/scanner", label: "Good-value finder", icon: "⌕" },
+      { to: "/market/odds", label: "Payout prices (worldwide)", icon: "💱" },
+      { to: "/market/movement", label: "Price changes", icon: "⇅" },
+      { to: "/market/consensus", label: "What the crowd thinks", icon: "◎" },
+      { to: "/market/watchlist", label: "Watch list", icon: "★" },
+      { to: "/market/local-odds", label: "My bookmaker check", icon: "🧮" },
     ],
   },
   {
-    title: "Football Analytics",
+    title: "Match Analysis",
     items: [
-      { to: "/analytics/today", label: "Today's Matches", icon: "⚽" },
-      { to: "/analytics/upcoming", label: "Upcoming Fixtures", icon: "📅" },
-      { to: "/analytics/teams", label: "Team Ratings", icon: "♜" },
-      { to: "/analytics/leagues", label: "League Analysis", icon: "🗺" },
-      { to: "/analytics/predictions", label: "Match Predictions", icon: "∴" },
+      { to: "/analytics/today", label: "Matches today", icon: "⚽" },
+      { to: "/analytics/upcoming", label: "Upcoming matches", icon: "📅" },
+      { to: "/analytics/teams", label: "Team strength", icon: "♜" },
+      { to: "/analytics/leagues", label: "League breakdown", icon: "🗺" },
+      { to: "/analytics/predictions", label: "Match predictions", icon: "∴" },
     ],
   },
   {
-    title: "AI Laboratory",
+    title: "The Prediction Engine",
     items: [
-      { to: "/lab/models", label: "Prediction Models", icon: "⚙" },
-      { to: "/lab/comparison", label: "Model Comparison", icon: "⇋" },
-      { to: "/lab/features", label: "Feature Importance", icon: "▤" },
-      { to: "/lab/calibration", label: "Probability Calibration", icon: "∿" },
-      { to: "/lab/training", label: "Model Training", icon: "⇅" },
+      { to: "/lab/models", label: "How we predict", icon: "⚙" },
+      { to: "/lab/comparison", label: "Compare the methods", icon: "⇋" },
+      { to: "/lab/features", label: "What matters most", icon: "▤" },
+      { to: "/lab/calibration", label: "Are the chances honest?", icon: "∿" },
+      { to: "/lab/training", label: "Keeping models fresh", icon: "⇅" },
     ],
   },
   {
     title: "Research",
     items: [
-      { to: "/research/backtesting", label: "Backtesting", icon: "⟲" },
-      { to: "/research/strategies", label: "Strategy Testing", icon: "⚑" },
-      { to: "/research/historical", label: "Historical Data", icon: "▦" },
-      { to: "/research/reports", label: "Statistical Reports", icon: "≡" },
+      { to: "/research/backtesting", label: "Practice on past matches", icon: "⟲" },
+      { to: "/research/strategies", label: "Try different plans", icon: "⚑" },
+      { to: "/research/historical", label: "Past match data", icon: "▦" },
+      { to: "/research/reports", label: "Reports sent to your phone", icon: "≡" },
     ],
   },
   {
-    title: "Portfolio",
+    title: "Your Practice Picks",
     items: [
-      { to: "/portfolio/positions", label: "Paper Portfolio", icon: "◆" },
-      { to: "/portfolio/performance", label: "Performance", icon: "▲" },
-      { to: "/portfolio/equity", label: "Equity Curve", icon: "∿" },
-      { to: "/portfolio/drawdown", label: "Drawdown", icon: "▼" },
-      { to: "/portfolio/history", label: "Transaction History", icon: "☰" },
+      { to: "/portfolio/positions", label: "Practice picks journal", icon: "◆" },
+      { to: "/portfolio/performance", label: "Results", icon: "▲" },
+      { to: "/portfolio/equity", label: "Balance over time", icon: "∿" },
+      { to: "/portfolio/drawdown", label: "Biggest dip", icon: "▼" },
+      { to: "/portfolio/history", label: "Pick history", icon: "☰" },
     ],
   },
   {
-    title: "Administration",
+    title: "Settings & Admin",
     items: [
-      { to: "/admin/notifications", label: "Notifications", icon: "🔔" },
-      { to: "/admin/sources", label: "Data Sources", icon: "⛁" },
-      { to: "/admin/automation", label: "Automation", icon: "⏱" },
-      { to: "/admin/health", label: "System Health", icon: "♥" },
+      { to: "/admin/notifications", label: "Phone alerts", icon: "🔔" },
+      { to: "/admin/sources", label: "Where data comes from", icon: "⛁" },
+      { to: "/admin/automation", label: "Daily jobs", icon: "⏱" },
+      { to: "/admin/health", label: "Is everything working?", icon: "♥" },
       { to: "/admin/settings", label: "Settings", icon: "✎" },
     ],
   },
@@ -130,7 +130,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <span className="glyph">◈</span>
           <span>
             EDGEFOOTBALL AI
-            <small>INTELLIGENCE TERMINAL · v0.1.0</small>
+            <small>football predictions, in plain language · v0.1.0</small>
           </span>
         </div>
         <nav>
@@ -163,9 +163,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
           <div className="topbar-right">
             <span className="badge ok">
-              <span className="dot" /> PAPER MODE
+              <span className="dot" /> PRACTICE MODE
             </span>
-            <span className="badge">ZAR · SAST</span>
+            <span className="badge">rand · SA time</span>
             <span className="clock">
               <span className="date-part">{date} · </span>
               {time}

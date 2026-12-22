@@ -9,7 +9,7 @@ function PageHead({ title, blurb }: { title: string; blurb: string }) {
         <h2>◈ {title}</h2>
         <p>{blurb}</p>
       </div>
-      <Badge tone="violet">MODULE 02–04 · STRENGTH → PROBABILITY → PRICING</Badge>
+      <Badge tone="violet">HOW WE TURN TEAM STRENGTH INTO CHANCES</Badge>
     </div>
   );
 }
@@ -23,14 +23,14 @@ export function TodaysMatches() {
   return (
     <>
       <PageHead
-        title="TODAY'S MATCHES"
-        blurb="20 December 2026 · every kick-off in SAST with model probabilities and best prices."
+        title="MATCHES TODAY"
+        blurb="20 December 2026 · kick-off times in South Africa time, with our predicted chances and best prices."
       />
       <div className="grid grid-4">
-        <StatCard label="Fixtures" value={fixtures.length} sub="11 competitions" />
-        <StatCard label="Avg margin" value={`${(fixtures.reduce((s, f) => s + marketMargin(f), 0) / fixtures.length).toFixed(2)}%`} sub="bookmaker overround" />
-        <StatCard label="Model favourite wins" value={`${((fixtures.filter((f) => f.model.probHome > Math.max(f.model.probDraw, f.model.probAway)).length / fixtures.length) * 100).toFixed(0)}%`} sub="of today's card" tone="info" />
-        <StatCard label="Data quality" value="Good" tone="pos" sub="0 invalid rows rejected" />
+        <StatCard label="Matches" value={fixtures.length} sub="11 leagues" />
+        <StatCard label="Avg site cut" value={`${(fixtures.reduce((s, f) => s + marketMargin(f), 0) / fixtures.length).toFixed(2)}%`} sub="the site's built-in margin" />
+        <StatCard label="Our favourite wins" value={`${((fixtures.filter((f) => f.model.probHome > Math.max(f.model.probDraw, f.model.probAway)).length / fixtures.length) * 100).toFixed(0)}%`} sub="of today's matches" tone="info" />
+        <StatCard label="Data quality" value="Good" tone="pos" sub="0 bad rows removed" />
       </div>
 
       {Object.entries(grouped).map(([comp, list]) => (
@@ -41,14 +41,14 @@ export function TodaysMatches() {
               <table className="data">
                 <thead>
                   <tr>
-                    <th>KO (SAST)</th>
-                    <th>Fixture</th>
-                    <th style={{ width: 160 }}>Model 1X2</th>
-                    <th className="num">Best H</th>
-                    <th className="num">Best D</th>
-                    <th className="num">Best A</th>
-                    <th className="num">Fair H</th>
-                    <th className="num">λ H–A</th>
+                    <th>Kick-off (SA time)</th>
+                    <th>Match</th>
+                    <th style={{ width: 160 }}>Our prediction</th>
+                    <th className="num">Best Home</th>
+                    <th className="num">Best Draw</th>
+                    <th className="num">Best Away</th>
+                    <th className="num">Fair Home</th>
+                    <th className="num">Goals H–A</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -89,20 +89,20 @@ export function UpcomingFixtures() {
   return (
     <>
       <PageHead
-        title="UPCOMING FIXTURES"
-        blurb="Next 7 days across tier-1 competitions — collected by the automated data engine."
+        title="UPCOMING MATCHES"
+        blurb="The next week of matches from the top leagues — pulled in automatically."
       />
       <div className="card">
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>Kick-off (SAST)</th>
-                <th>Competition</th>
-                <th>Fixture</th>
-                <th className="num">Fair H</th>
-                <th className="num">Fair D</th>
-                <th className="num">Fair A</th>
+                <th>Kick-off (SA time)</th>
+                <th>League</th>
+                <th>Match</th>
+                <th className="num">Fair Home</th>
+                <th className="num">Fair Draw</th>
+                <th className="num">Fair Away</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -137,8 +137,8 @@ export function TeamRatings() {
   return (
     <>
       <PageHead
-        title="TEAM RATINGS"
-        blurb="Elo + attack/defence strengths (Module 02). Ratings update after every settled result."
+        title="TEAM STRENGTH"
+        blurb="A score for each team's overall, attacking and defending strength. Updated after every finished match."
       />
       <div className="card">
         <div className="table-wrap">
@@ -147,8 +147,8 @@ export function TeamRatings() {
               <tr>
                 <th className="num">#</th>
                 <th>Team</th>
-                <th>Competition</th>
-                <th className="num">Elo</th>
+                <th>League</th>
+                <th className="num">Strength score</th>
                 <th className="num">Attack</th>
                 <th className="num">Defence</th>
                 <th style={{ width: 130 }}>Last 6</th>
@@ -207,13 +207,13 @@ export function LeagueAnalysis() {
   return (
     <>
       <PageHead
-        title="LEAGUE ANALYSIS"
-        blurb="Competition-level diagnostics: scoring environments, bookmaker margins and data coverage."
+        title="LEAGUE BREAKDOWN"
+        blurb="A quick read on each league: how many goals, how big the site's cut is, and how complete our data is."
       />
       <div className="grid grid-3">
-        <StatCard label="Active competitions" value={leagues.length} sub="tier 1 + featured tier 2" tone="acc" />
-        <StatCard label="Avg expected goals" value={(leagues.reduce((s, l) => s + l.avgGoals, 0) / leagues.length).toFixed(2)} sub="per fixture, model λ" />
-        <StatCard label="Widest margin league" value={leagues.reduce((a, b) => (a.avgMargin > b.avgMargin ? a : b)).name} sub="highest overround" tone="info" />
+        <StatCard label="Leagues we track" value={leagues.length} sub="top tier + featured" tone="acc" />
+        <StatCard label="Avg goals per match" value={(leagues.reduce((s, l) => s + l.avgGoals, 0) / leagues.length).toFixed(2)} sub="our estimate" />
+        <StatCard label="Biggest-cut league" value={leagues.reduce((a, b) => (a.avgMargin > b.avgMargin ? a : b)).name} sub="biggest site margin" tone="info" />
       </div>
       <SectionTitle>Coverage Table</SectionTitle>
       <div className="card">
@@ -221,11 +221,11 @@ export function LeagueAnalysis() {
           <table className="data">
             <thead>
               <tr>
-                <th>Competition</th>
+                <th>League</th>
                 <th>Country</th>
-                <th className="num">Fixtures today</th>
-                <th className="num">Avg λ total</th>
-                <th className="num">Avg margin</th>
+                <th className="num">Matches today</th>
+                <th className="num">Avg goals</th>
+                <th className="num">Avg site cut</th>
                 <th>Data quality</th>
               </tr>
             </thead>
@@ -246,8 +246,8 @@ export function LeagueAnalysis() {
           </table>
         </div>
         <div className="note">
-          Activating a competition requires ten seasons of clean data and a passing quality report —
-          tier 2 and tier 3 enter only after that gate.
+          A league is only added once we have ten clean seasons of data and it passes our quality
+          check — lower leagues join later.
         </div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
@@ -259,30 +259,30 @@ export function MatchPredictions() {
   return (
     <>
       <PageHead
-        title="MATCH PREDICTIONS"
-        blurb="Ensemble output (Poisson 35% · Dixon-Coles 45% · Elo 20%) with fair odds and edge."
+        title="MATCH FORECASTS"
+        blurb="Our blended forecast (three methods combined) with fair prices and the value we see."
       />
       <div className="grid grid-4">
-        <StatCard label="Predictions ready" value={upcomingRows.length} sub="today's card" tone="acc" />
-        <StatCard label="Mean log loss" value="1.0318" sub="out-of-sample, 90 days" />
-        <StatCard label="Calibration ECE" value="0.029" sub="well calibrated" tone="pos" />
-        <StatCard label="Markets per match" value="15" sub="1X2 · DC · OU · BTTS · CS" />
+        <StatCard label="Forecasts ready" value={upcomingRows.length} sub="today's matches" tone="acc" />
+        <StatCard label="Average forecast error" value="1.0318" sub="tested on 90 days of unseen matches" />
+        <StatCard label="Honesty score" value="0.029" sub="chances are honest" tone="pos" />
+        <StatCard label="Bet types per match" value="15" sub="result · two-outcome · goals · both-score · clean-sheet" />
       </div>
-      <SectionTitle>1X2 + Best Home Price</SectionTitle>
+      <SectionTitle>Result + Best Home Price</SectionTitle>
       <div className="card">
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>KO</th>
-                <th>Fixture</th>
-                <th style={{ width: 170 }}>Probability</th>
-                <th className="num">p(H)</th>
-                <th className="num">p(D)</th>
-                <th className="num">p(A)</th>
-                <th className="num">Fair H</th>
-                <th className="num">Best H</th>
-                <th className="num">EV H</th>
+                <th>Kick-off</th>
+                <th>Match</th>
+                <th style={{ width: 170 }}>Prediction</th>
+                <th className="num">Home %</th>
+                <th className="num">Draw %</th>
+                <th className="num">Away %</th>
+                <th className="num">Fair Home</th>
+                <th className="num">Best Home</th>
+                <th className="num">Value H</th>
               </tr>
             </thead>
             <tbody>
@@ -315,7 +315,7 @@ export function MatchPredictions() {
       <SectionTitle>Form Snapshot</SectionTitle>
       <div className="grid grid-2">
         <div className="card">
-          <div className="card-title">TOP-RATED SIDES · ELO TRAJECTORY</div>
+          <div className="card-title">TOP TEAMS · STRENGTH TREND</div>
           {teamRatings.slice(0, 5).map((t) => (
             <div key={t.team} style={{ marginBottom: 10 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5 }}>
@@ -331,14 +331,14 @@ export function MatchPredictions() {
           ))}
         </div>
         <div className="card">
-          <div className="card-title">MODEL NOTES</div>
+          <div className="card-title">HOW IT WORKS</div>
           <div className="kv">
             <div className="kv-row">
-              <span className="k">Primary engine</span>
+              <span className="k">Main method</span>
               <span className="v">Dixon-Coles (time decay ξ=0.00191)</span>
             </div>
             <div className="kv-row">
-              <span className="k">Rho (low-score correction)</span>
+              <span className="k">Low-score tweak</span>
               <span className="v">-0.148</span>
             </div>
             <div className="kv-row">
@@ -346,8 +346,8 @@ export function MatchPredictions() {
               <span className="v">10 seasons · 38,412 matches</span>
             </div>
             <div className="kv-row">
-              <span className="k">Next retrain</span>
-              <span className="v">Sunday 20:00 SAST</span>
+              <span className="k">Next refresh</span>
+              <span className="v">Sunday 20:00 SA time</span>
             </div>
             <div className="kv-row">
               <span className="k">National-team models</span>

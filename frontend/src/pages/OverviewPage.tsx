@@ -18,77 +18,77 @@ export default function OverviewPage() {
     <>
       <div className="hero-strip">
         <div>
-          <h2>◈ MORNING BRIEFING · 20 DECEMBER 2026</h2>
+          <h2>◈ YOUR MORNING SUMMARY · 20 DECEMBER 2026</h2>
           <p>
-            {upcomingRows.length} fixtures analysed · 11 competitions · {upcomingRows.length * 9}{" "}
-            markets evaluated · model status healthy
+            We looked at {upcomingRows.length} matches across 11 leagues and checked{" "}
+            {upcomingRows.length * 9} different bet types. The prediction engine is healthy.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Badge tone="ok">
-            <span className="dot" /> DATA ENGINE OK
+            <span className="dot" /> DATA OK
           </Badge>
           <Badge tone="ok">
-            <span className="dot" /> NTFY CONNECTED
+            <span className="dot" /> PHONE ALERTS ON
           </Badge>
-          <Badge tone="warn">ODDS COVERAGE · PARTIAL</Badge>
+          <Badge tone="warn">PRICES · PARTIAL</Badge>
         </div>
       </div>
 
       <div className="grid grid-4">
         <StatCard
-          label="Paper Balance"
+          label="Practice balance"
           value={`R${portfolioSummary.balance.toLocaleString("en-ZA")}`}
           sub={
             <>
-              <Trend value={portfolioSummary.roiPct} /> ROI · {portfolioSummary.openPositions} open
+              <Trend value={portfolioSummary.roiPct} /> profit · {portfolioSummary.openPositions} open
             </>
           }
           tone="acc"
-          hint="ZAR"
+          hint="Your make-believe money (no real funds)"
         />
         <StatCard
-          label="+EV Opportunities"
+          label="Good-value picks"
           value={valueBets.length}
           sub={`best ${valueBets[0] ? `+${valueBets[0].evPct.toFixed(1)}% ${valueBets[0].market}` : "—"}`}
           tone="pos"
-          hint="model vs market"
+          hint="Where our guess beats the best price on offer"
         />
         <StatCard
-          label="Settled Hit Rate"
+          label="Win rate (finished)"
           value={`${portfolioSummary.hitRatePct}%`}
-          sub={`${portfolioSummary.settledCount} settled · ${settled.filter((s) => s.status === "won").length} won`}
-          hint="paper only"
+          sub={`${portfolioSummary.settledCount} finished · ${settled.filter((s) => s.status === "won").length} won`}
+          hint="Practice picks only"
         />
         <StatCard
-          label="Active Model"
+          label="Prediction engine"
           value="Dixon-Coles"
-          sub={<>log loss {modelScores[1].logLoss} · ECE {modelScores[1].ece}</>}
+          sub={<>forecast error {modelScores[1].logLoss} · honesty {modelScores[1].ece}</>}
           tone="info"
-          hint="ensemble live"
+          hint="The computer method we use most"
         />
       </div>
 
-      <SectionTitle>Market Intelligence · Top Value Signals</SectionTitle>
+      <SectionTitle>Best Value Picks</SectionTitle>
       <div className="card">
         <div className="card-title">
-          <span>MODEL EDGE ON BEST AVAILABLE PRICE</span>
+          <span>WHERE OUR GUESS BEATS THE BEST PRICE</span>
           <Link to="/market/scanner" className="hint info">
-            open scanner →
+            open finder →
           </Link>
         </div>
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>Fixture</th>
-                <th>Market</th>
-                <th>Bookmaker</th>
-                <th className="num">Best odds</th>
-                <th className="num">Fair odds</th>
-                <th className="num">Model p</th>
-                <th className="num">EV</th>
-                <th>Signal</th>
+                <th>Match</th>
+                <th>Bet type</th>
+                <th>Site</th>
+                <th className="num">Best price</th>
+                <th className="num">Fair price</th>
+                <th className="num">Our chance</th>
+                <th className="num">Value</th>
+                <th>Verdict</th>
               </tr>
             </thead>
             <tbody>
@@ -108,7 +108,7 @@ export default function OverviewPage() {
                   </td>
                   <td>
                     <Badge tone={b.evPct >= 5 ? "ok" : b.evPct >= 0 ? "info" : ""}>
-                      {b.evPct >= 5 ? "STRONG" : b.evPct >= 0 ? "VALUE" : "NO EDGE"}
+                      {b.evPct >= 5 ? "STRONG VALUE" : b.evPct >= 0 ? "WORTH A LOOK" : "NO EDGE"}
                     </Badge>
                   </td>
                 </tr>
@@ -118,11 +118,11 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      <SectionTitle>Today's Fixtures · Model Probabilities</SectionTitle>
+      <SectionTitle>Today's Matches · Our Predictions</SectionTitle>
       <div className="grid grid-2">
         <div className="card">
           <div className="card-title">
-            <span>NEXT UP (SAST)</span>
+            <span>COMING UP (SA time)</span>
             <Link to="/analytics/today" className="hint info">
               all matches →
             </Link>
@@ -131,12 +131,12 @@ export default function OverviewPage() {
             <table className="data">
               <thead>
                 <tr>
-                  <th>KO</th>
-                  <th>Fixture</th>
-                  <th style={{ width: 150 }}>1X2 model</th>
-                  <th className="num">H</th>
-                  <th className="num">D</th>
-                  <th className="num">A</th>
+                  <th>Kick-off</th>
+                  <th>Match</th>
+                  <th style={{ width: 150 }}>Our prediction</th>
+                  <th className="num">Home</th>
+                  <th className="num">Draw</th>
+                  <th className="num">Away</th>
                 </tr>
               </thead>
               <tbody>
@@ -159,36 +159,36 @@ export default function OverviewPage() {
 
         <div className="card">
           <div className="card-title">
-            <span>PORTFOLIO EQUITY · 30 SETTLEMENTS</span>
+            <span>PRACTICE BALANCE · 30 SETTLED</span>
             <Link to="/portfolio/equity" className="hint info">
-              full curve →
+              full chart →
             </Link>
           </div>
           <div className="stat-value acc">R{portfolioSummary.balance.toLocaleString("en-ZA")}</div>
           <div className="stat-sub">
-            start R{portfolioSummary.startBalance.toLocaleString("en-ZA")} · realised{" "}
-            <Trend value={portfolioSummary.settledPnl} suffix="" /> ZAR · max DD{" "}
+            start R{portfolioSummary.startBalance.toLocaleString("en-ZA")} · profit/loss{" "}
+            <Trend value={portfolioSummary.settledPnl} suffix="" /> rand · biggest dip{" "}
             {portfolioSummary.maxDrawdownPct}%
           </div>
           <Sparkline values={equityCurve} color="#ffb020" height={64} />
           <div className="kv" style={{ marginTop: 10 }}>
             <div className="kv-row">
-              <span className="k">Open exposure</span>
+              <span className="k">Money still in play</span>
               <span className="v">R{portfolioSummary.openStake.toLocaleString("en-ZA")}</span>
             </div>
             <div className="kv-row">
-              <span className="k">Open positions</span>
+              <span className="k">Open picks</span>
               <span className="v">{pending.length}</span>
             </div>
             <div className="kv-row">
-              <span className="k">Operating mode</span>
-              <span className="v acc">PAPER · NO REAL FUNDS</span>
+              <span className="k">Mode</span>
+              <span className="v acc">PRACTICE · NO REAL MONEY</span>
             </div>
           </div>
         </div>
       </div>
 
-      <SectionTitle>Automation · Last Runs</SectionTitle>
+      <SectionTitle>Daily Jobs · Last Runs</SectionTitle>
       <div className="grid grid-3">
         {workflowRuns.slice(0, 3).map((w) => (
           <div className="card" key={w.name}>
@@ -205,8 +205,8 @@ export default function OverviewPage() {
       </div>
 
       <FooterNote>
-        {DEMO_NOTICE} · EdgeFootball AI v0.1.0 · Africa/Johannesburg · ZAR · paper portfolio R10,000 ·
-        no real wagering
+        {DEMO_NOTICE} · EdgeFootball AI v0.1.0 · South Africa · rand · practice balance R10,000 ·
+        no real betting
       </FooterNote>
     </>
   );

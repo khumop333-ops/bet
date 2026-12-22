@@ -24,7 +24,7 @@ import type {
 // boot — every page keeps its import and picks up the new values via ESM
 // live bindings.
 export let DEMO_NOTICE =
-  "Demo data — figures are illustrative until the live data engine connects.";
+  "Demo data — numbers are for show until the live engine connects. Rand · South Africa time · practice only (no real money).";
 
 // --------------------------------------------------------------------------- #
 // Fixtures — 2026-12-20 (SAST)

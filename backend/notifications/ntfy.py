@@ -187,27 +187,27 @@ def system_test():
 
     message = (
 
-        "SYSTEM CONNECTION TEST\n\n"
+        "SYSTEM CHECK\n\n"
 
         f"Platform: {APP_NAME}\n"
 
         f"Version: {VERSION}\n"
 
-        "Cloud execution: Successful\n"
+        "Cloud run: Worked\n"
 
-        "Notification service: Connected\n"
+        "Phone alerts: Connected\n"
 
-        "Operating mode: Paper testing\n"
+        "Mode: Practice only (no real money)\n"
 
-        "Currency: ZAR\n"
+        "Money: ZAR (South African rand)\n"
 
-        "Timezone: SAST\n\n"
+        "Time zone: South Africa\n\n"
 
         f"Date: {current_time:%d %B %Y}\n"
 
         f"Time: {current_time:%H:%M:%S}\n\n"
 
-        "Stage 1 connection test completed."
+        "Step 1 connection test finished."
 
     )
 

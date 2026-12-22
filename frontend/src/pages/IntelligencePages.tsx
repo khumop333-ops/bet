@@ -8,7 +8,7 @@ function PageHead({ title, blurb }: { title: string; blurb: string }) {
         <h2>◈ {title}</h2>
         <p>{blurb}</p>
       </div>
-      <Badge tone="info">MODULE 05 · MARKET ENGINE</Badge>
+      <Badge tone="info">PRICES & VALUE</Badge>
     </div>
   );
 }
@@ -19,14 +19,14 @@ export function MarketScanner() {
   return (
     <>
       <PageHead
-        title="MARKET SCANNER"
-        blurb="Every fixture × every outcome, priced against the model — sorted by expected value."
+        title="GOOD-VALUE FINDER"
+        blurb="Every match and every bet type, checked against our forecast — sorted by how much value we see."
       />
       <div className="grid grid-4">
-        <StatCard label="Markets scanned" value={fixtures.length * 3} sub="12 fixtures · 3 outcomes" />
-        <StatCard label="+EV signals" value={positive.length} tone="pos" sub="model probability × best price" />
-        <StatCard label="Strong (≥5%)" value={strong.length} tone="acc" sub="qualify for paper entry" />
-        <StatCard label="Avg book margin" value={`${(fixtures.reduce((s, f) => s + marketMargin(f), 0) / fixtures.length).toFixed(2)}%`} sub="overround across books" />
+        <StatCard label="Bet types checked" value={fixtures.length * 3} sub="12 matches · 3 outcomes" />
+        <StatCard label="Good-value signals" value={positive.length} tone="pos" sub="our chance × best price" />
+        <StatCard label="Strong (≥5%)" value={strong.length} tone="acc" sub="good enough to log as a practice pick" />
+        <StatCard label="Avg site cut" value={`${(fixtures.reduce((s, f) => s + marketMargin(f), 0) / fixtures.length).toFixed(2)}%`} sub="margin across sites" />
       </div>
 
       <SectionTitle>All Signals</SectionTitle>
@@ -35,15 +35,15 @@ export function MarketScanner() {
           <table className="data">
             <thead>
               <tr>
-                <th>Fixture</th>
-                <th>Comp</th>
-                <th>Market</th>
-                <th>Book</th>
-                <th className="num">Odds</th>
-                <th className="num">Model p</th>
+                <th>Match</th>
+                <th>League</th>
+                <th>Bet type</th>
+                <th>Site</th>
+                <th className="num">Price</th>
+                <th className="num">Our chance</th>
                 <th className="num">Fair</th>
-                <th className="num">EV</th>
-                <th>Kelly ¼</th>
+                <th className="num">Value</th>
+                <th>Suggested stake</th>
               </tr>
             </thead>
             <tbody>
@@ -71,6 +71,10 @@ export function MarketScanner() {
             </tbody>
           </table>
         </div>
+        <div className="note">
+          "Suggested stake" is the share of your practice balance we'd put on this pick — a cautious
+          one-quarter of the maths-optimal amount.
+        </div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
     </>
@@ -81,25 +85,25 @@ export function InternationalOdds() {
   return (
     <>
       <PageHead
-        title="INTERNATIONAL ODDS"
-        blurb="Global bookmaker matrix for the same fixture — Pinnacle benchmarked against regional and international books."
+        title="PAYOUT PRICES (WORLDWIDE)"
+        blurb="The prices different betting sites offer for the same match — Pinnacle shown as the fairest (lowest cut)."
       />
       <div className="card">
         <div className="card-title">
-          <span>PRICE GRID · OPENING LINES</span>
-          <span className="hint">decimal · ZAR context</span>
+          <span>PRICE GRID · STARTING PRICES</span>
+          <span className="hint">decimal format</span>
         </div>
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>Fixture</th>
+                <th>Match</th>
                 {["Pinnacle", "Bet365", "William Hill", "Betfair", "Market Average"].map((b) => (
                   <th key={b} className="num" colSpan={3} style={{ textAlign: "center", borderBottom: "none" }}>
                     {b}
                   </th>
                 ))}
-                <th className="num">Margin</th>
+                <th className="num">Site cut</th>
               </tr>
               <tr>
                 <th />
@@ -135,8 +139,8 @@ export function InternationalOdds() {
           </table>
         </div>
         <div className="note">
-          Prospective research sources only — API coverage, regional availability and licensing must be
-          verified before any integration. Pinnacle shown as the low-margin benchmark.
+          These are research sources only — we still need to confirm coverage and licences before
+          using them. Pinnacle is shown as the low-cut benchmark.
         </div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
@@ -148,13 +152,13 @@ export function PriceMovement() {
   return (
     <>
       <PageHead
-        title="PRICE MOVEMENT"
-        blurb="Opening → latest movement on the sharpest book. Large steam moves flag informed money."
+        title="PRICE CHANGES"
+        blurb="How prices moved from opening to now at the sharpest site. A quick drop often means the smart money arrived."
       />
       <div className="grid grid-3">
-        <StatCard label="Tracked moves" value={priceMovers.length} sub="since opening" />
-        <StatCard label="Sharp steamed" value={priceMovers.filter((m) => m.move < -4).length} tone="pos" sub="price shortening >4%" />
-        <StatCard label="Drifted" value={priceMovers.filter((m) => m.move > 0).length} tone="neg" sub="price lengthening" />
+        <StatCard label="Prices we track" value={priceMovers.length} sub="since opening" />
+        <StatCard label="Sharp drops" value={priceMovers.filter((m) => m.move < -4).length} tone="pos" sub="price fell >4%" />
+        <StatCard label="Rises" value={priceMovers.filter((m) => m.move > 0).length} tone="neg" sub="price went up" />
       </div>
       <SectionTitle>Movers</SectionTitle>
       <div className="card">
@@ -162,12 +166,12 @@ export function PriceMovement() {
           <table className="data">
             <thead>
               <tr>
-                <th>Fixture</th>
-                <th>Market</th>
+                <th>Match</th>
+                <th>Bet type</th>
                 <th className="num">Open</th>
-                <th className="num">Latest</th>
+                <th className="num">Now</th>
                 <th className="num">Move</th>
-                <th>Sharpest book</th>
+                <th>Site that moved</th>
                 <th>Read</th>
               </tr>
             </thead>
@@ -184,7 +188,7 @@ export function PriceMovement() {
                   <td className="muted">{m.sharp}</td>
                   <td>
                     <Badge tone={m.move < -4 ? "ok" : m.move > 3 ? "warn" : ""}>
-                      {m.move < -4 ? "STEAM" : m.move > 3 ? "DRIFT" : "STABLE"}
+                      {m.move < -4 ? "DROP" : m.move > 3 ? "RISE" : "STEADY"}
                     </Badge>
                   </td>
                 </tr>
@@ -202,22 +206,22 @@ export function MarketConsensus() {
   return (
     <>
       <PageHead
-        title="MARKET CONSENSUS"
-        blurb="De-vigged average of all tracked books — the market's true probability estimate, vs our model."
+        title="WHAT THE CROWD THINKS"
+        blurb="The average view of all the sites we track (with the cut removed) — the crowd's best guess, next to ours."
       />
       <div className="card">
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>Fixture</th>
-                <th style={{ width: 170 }}>Consensus 1X2</th>
-                <th className="num">Cons. H</th>
-                <th className="num">Cons. D</th>
-                <th className="num">Cons. A</th>
-                <th className="num">Model H</th>
-                <th className="num">Δ H</th>
-                <th className="num">Model fair H</th>
+                <th>Match</th>
+                <th style={{ width: 170 }}>Crowd's pick</th>
+                <th className="num">Crowd H</th>
+                <th className="num">Crowd D</th>
+                <th className="num">Crowd A</th>
+                <th className="num">Our H</th>
+                <th className="num">Diff H</th>
+                <th className="num">Our fair H</th>
               </tr>
             </thead>
             <tbody>
@@ -267,26 +271,26 @@ export function Watchlist() {
   return (
     <>
       <PageHead
-        title="WATCHLIST"
-        blurb="Signals that cleared the EV threshold and are awaiting paper entry or price confirmation."
+        title="WATCH LIST"
+        blurb="Picks that cleared our value bar and are waiting for a price check before we log them."
       />
       <div className="card">
         <div className="card-title">
-          <span>EV ≥ 4% · AWAITING CONFIRMATION</span>
-          <span className="hint">auto-refresh on daily run</span>
+          <span>VALUE ≥ 4% · WAITING TO CONFIRM</span>
+          <span className="hint">refreshes on the daily run</span>
         </div>
         {watched.length === 0 ? (
-          <div className="empty">No signals clear the threshold today.</div>
+          <div className="empty">No picks clear the bar today.</div>
         ) : (
           <div className="table-wrap">
             <table className="data">
               <thead>
                 <tr>
-                  <th>Fixture</th>
-                  <th>Market</th>
-                  <th className="num">Odds</th>
-                  <th className="num">EV</th>
-                  <th>Best book</th>
+                  <th>Match</th>
+                  <th>Bet type</th>
+                  <th className="num">Price</th>
+                  <th className="num">Value</th>
+                  <th>Best site</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -299,7 +303,7 @@ export function Watchlist() {
                     <td className="num pos">+{b.evPct.toFixed(2)}%</td>
                     <td>{b.bookmaker}</td>
                     <td>
-                      <Badge tone="info">MONITOR</Badge>
+                      <Badge tone="info">WATCHING</Badge>
                     </td>
                   </tr>
                 ))}
@@ -308,8 +312,8 @@ export function Watchlist() {
           </div>
         )}
         <div className="note">
-          The watchlist never places real wagers — entries move to the paper portfolio only after the
-          daily settlement job confirms the price.
+          The watch list never places real bets — picks only move to the practice journal after the
+          daily job confirms the price.
         </div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>

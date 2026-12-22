@@ -67,17 +67,17 @@ def build_morning_message(report: MorningReport) -> str:
     now = _now()
     return (
         f"{SYMBOL} {APP_NAME.upper()}\n\n"
-        "MORNING INTELLIGENCE REPORT\n\n"
-        f"{now:%H:%M} SAST\n\n"
-        f"Fixtures analysed: {report.fixtures_analysed}\n"
-        f"Competitions: {report.competitions}\n"
-        f"Markets evaluated: {report.markets_evaluated}\n\n"
-        f"Potential pricing differences: {report.pricing_differences}\n"
-        f"Passed data quality checks: {report.quality_passed}\n\n"
-        f"Model status: {report.model_status}\n"
-        f"Database status: {report.database_status}\n"
-        f"Odds coverage: {report.odds_coverage}\n\n"
-        "Open dashboard for analysis."
+        "MORNING CHECK-IN\n\n"
+        f"{now:%H:%M} South Africa time\n\n"
+        f"Matches we looked at: {report.fixtures_analysed}\n"
+        f"Leagues: {report.competitions}\n"
+        f"Bet types we checked: {report.markets_evaluated}\n\n"
+        f"Prices the computer thinks are 'off': {report.pricing_differences}\n"
+        f"Passed our data checks: {report.quality_passed}\n\n"
+        f"Prediction engine: {report.model_status}\n"
+        f"Data: {report.database_status}\n"
+        f"Payout prices available: {report.odds_coverage}\n\n"
+        "Open the dashboard to read the analysis."
     )
 
 
@@ -86,35 +86,35 @@ def build_weekly_message(report: WeeklyReport) -> str:
     dd = f"{report.max_drawdown_pct:.1f}%"
     ev = f"{report.avg_ev_pct:.1f}%"
     return (
-        f"{SYMBOL} WEEKLY PERFORMANCE\n\n"
+        f"{SYMBOL} WEEKLY SUMMARY\n\n"
         f"Period: {report.period}\n\n"
-        f"Paper selections: {report.selections}\n"
-        f"Settled: {report.settled}\n"
-        f"Pending: {report.pending}\n\n"
-        f"Simulated ROI: {roi}\n"
-        f"Maximum drawdown: {dd}\n"
-        f"Average estimated EV: {ev}\n\n"
-        f"Best calibrated model:\n{report.best_model}\n\n"
+        f"Practice picks made: {report.selections}\n"
+        f"Finished: {report.settled}\n"
+        f"Still waiting: {report.pending}\n\n"
+        f"Practice profit: {roi}\n"
+        f"Biggest dip: {dd}\n"
+        f"Average value at the time we picked: {ev}\n\n"
+        f"Best engine:\n{report.best_model}\n\n"
         "Full report available."
     )
 
 
 def build_data_report_message(report: DataReport) -> str:
     verdict = (
-        "Ready for model development."
+        "Ready to build the predictions."
         if report.health in {"Good", "Fair"}
-        else "Data issues detected — investigating."
+        else "We found data problems — looking into them."
     )
     return (
         f"⚽ {APP_NAME.upper()}\n\n"
-        "DATA COLLECTION REPORT\n\n"
-        f"Historical seasons: {report.seasons}\n"
-        f"Competitions: {report.competitions}\n\n"
+        "DATA COLLECTION SUMMARY\n\n"
+        f"Past seasons pulled in: {report.seasons}\n"
+        f"Leagues: {report.competitions}\n\n"
         f"Matches downloaded: {report.matches_downloaded:,}\n"
-        f"Valid matches: {report.valid_matches:,}\n"
-        f"Rejected records: {report.rejected_records:,}\n\n"
-        f"Teams identified: {report.teams:,}\n\n"
-        f"Database health: {report.health}\n\n"
+        f"Good matches: {report.valid_matches:,}\n"
+        f"Skipped records: {report.rejected_records:,}\n\n"
+        f"Teams found: {report.teams:,}\n\n"
+        f"Data health: {report.health}\n\n"
         f"{verdict}"
     )
 
@@ -123,18 +123,18 @@ def build_error_message(stage: str, error: str) -> str:
     now = _now()
     return (
         f"{SYMBOL} {APP_NAME.upper()}\n\n"
-        "SYSTEM ERROR\n\n"
-        f"Stage: {stage}\n"
-        f"Time: {now:%H:%M:%S} SAST\n"
+        "SOMETHING WENT WRONG\n\n"
+        f"Step: {stage}\n"
+        f"Time: {now:%H:%M:%S} South Africa time\n"
         f"Date: {now:%d %B %Y}\n\n"
         f"Detail: {error}\n\n"
-        "Check GitHub Actions logs."
+        "Check the GitHub Actions logs."
     )
 
 
 def send_morning_report(report: MorningReport) -> None:
     send_notification(
-        title="EdgeFootball AI - Morning Intelligence",
+        title="EdgeFootball AI - Morning Check-in",
         message=build_morning_message(report),
         priority=3,
         tags="soccer,chart_with_upwards_trend",
