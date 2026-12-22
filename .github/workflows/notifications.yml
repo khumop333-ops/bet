@@ -1,0 +1,78 @@
+name: EdgeFootball AI - Notifications
+
+# Dedicated, lightweight scheduler for the user-facing ntfy push
+# notifications: the morning intelligence report and the Sunday weekly
+# performance report.
+#
+# Why this is its own workflow:
+#   The morning/weekly reports used to be sent at the very end of the heavy
+#   train/predict/retrain pipelines. That coupled notification delivery to
+#   those pipelines succeeding -- a slow model run or a failed prediction
+#   step would silently swallow the alert, so the user would get nothing.
+#   Here the notification is the ONLY job, so it fires on its own schedule
+#   and is far more resilient.
+#
+# Schedules (SAST = UTC+2):
+#   08:05 SAST  daily   -> morning intelligence report
+#   20:05 SAST  Sunday  -> weekly performance report
+
+on:
+  schedule:
+    - cron: "5 6 * * *"      # 08:05 SAST
+    - cron: "5 18 * * 0"     # 20:05 SAST, Sunday
+  workflow_dispatch:
+    inputs:
+      report:
+        description: "Which report to send (used only for manual runs)"
+        required: false
+        default: "morning"
+        type: choice
+        options:
+          - morning
+          - weekly
+          - both
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+    steps:
+      - name: Download project files
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Restore processed dataset
+        uses: actions/cache@v4
+        with:
+          path: data/processed
+          key: football-data-processed-${{ github.run_id }}
+          restore-keys: |
+            football-data-processed-
+
+      - name: Send morning intelligence report
+        if: >-
+          github.event.schedule == '5 6 * * *' ||
+          (github.event_name == 'workflow_dispatch' &&
+           (github.event.inputs.report == 'morning' ||
+            github.event.inputs.report == 'both'))
+        run: python -m backend.main morning-report
+
+      - name: Send weekly performance report
+        if: >-
+          github.event.schedule == '5 18 * * 0' ||
+          (github.event_name == 'workflow_dispatch' &&
+           (github.event.inputs.report == 'weekly' ||
+            github.event.inputs.report == 'both'))
+        run: python -m backend.main weekly-report
