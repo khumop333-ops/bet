@@ -1,5 +1,5 @@
-import { backtestSummary, DEMO_NOTICE, equityCurve, strategyRows } from "../data/mock";
-import { Badge, FooterNote, LineChart, SectionTitle, StatCard, Trend } from "../components/ui";
+import { backtestSummary, DEMO_NOTICE, equityCurve, notificationLog, strategyRows } from "../data/mock";
+import { Badge, FooterNote, LineChart, SectionTitle, StatCard } from "../components/ui";
 
 function PageHead({ title, blurb }: { title: string; blurb: string }) {
   return (
@@ -8,97 +8,31 @@ function PageHead({ title, blurb }: { title: string; blurb: string }) {
         <h2>◈ {title}</h2>
         <p>{blurb}</p>
       </div>
-      <Badge tone="violet">RESEARCH</Badge>
+      <Badge tone="info">RESEARCH</Badge>
     </div>
   );
 }
 
 export function Backtesting() {
-  const s = backtestSummary;
   return (
     <>
       <PageHead
-        title="BACKTESTING"
-        blurb={`${s.period} · ${s.model} — every selection settled against closing results.`}
+        title="PRACTICE ON PAST MATCHES"
+        blurb="We replay our model on old, unseen matches to see how the picks would have done — no hindsight, no sneak-peeking."
       />
       <div className="grid grid-4">
-        <StatCard label="Simulated ROI" value={`+${s.roiPct}%`} tone="pos" sub={`${s.settled} settled of ${s.selections}`} />
-        <StatCard label="Max drawdown" value={`${s.maxDrawdownPct}%`} tone="neg" sub="peak-to-trough, flat stakes" />
-        <StatCard label="Avg estimated EV" value={`${s.avgEvPct}%`} sub="at entry" tone="acc" />
-        <StatCard label="Hit rate" value={`${s.hitRatePct}%`} sub={`log loss ${s.logLoss} · CLV +${s.clvPct}%`} />
+        <StatCard label="Test matches" value={backtestSummary.selections.toLocaleString("en-ZA")} sub={`${backtestSummary.settled} settled · ${backtestSummary.pending} waiting`} />
+        <StatCard label="Profit" value={`+${backtestSummary.roiPct.toFixed(2)}%`} tone="pos" sub="on stakes" />
+        <StatCard label="Win rate" value={`${backtestSummary.hitRatePct}%`} sub="finished picks" />
+        <StatCard label="Biggest dip" value={`${backtestSummary.maxDrawdownPct}%`} tone="neg" sub="worst stretch" />
       </div>
-
-      <SectionTitle>Equity (flat 1% stakes)</SectionTitle>
+      <SectionTitle>Balance line (test)</SectionTitle>
       <div className="card">
-        <LineChart values={equityCurve} color="#16c784" format={(v) => `R${v.toLocaleString("en-ZA")}`} />
-      </div>
-
-      <SectionTitle>Quality Metrics</SectionTitle>
-      <div className="grid grid-3">
-        <div className="card">
-          <div className="card-title">FORECAST QUALITY</div>
-          <div className="kv">
-            <div className="kv-row">
-              <span className="k">Log loss</span>
-              <span className="v">{s.logLoss}</span>
-            </div>
-            <div className="kv-row">
-              <span className="k">Brier score</span>
-              <span className="v">{s.brier}</span>
-            </div>
-            <div className="kv-row">
-              <span className="k">Closing-line value</span>
-              <span className="v pos">+{s.clvPct}%</span>
-            </div>
-          </div>
+        <LineChart values={equityCurve} color="#ffb020" format={(v) => `R${v.toLocaleString("en-ZA")}`} />
+        <div className="note">
+          Forecast error on this replay: {backtestSummary.logLoss.toFixed(4)} · average value taken in{" "}
+          {backtestSummary.avgEvPct.toFixed(1)}% · final-price check {backtestSummary.clvPct.toFixed(2)}%.
         </div>
-        <div className="card">
-          <div className="card-title">SELECTION FUNNEL</div>
-          <div className="kv">
-            <div className="kv-row">
-              <span className="k">Candidates scanned</span>
-              <span className="v">18,642</span>
-            </div>
-            <div className="kv-row">
-              <span className="k">Passed EV filter</span>
-              <span className="v">1,240</span>
-            </div>
-            <div className="kv-row">
-              <span className="k">Settled</span>
-              <span className="v">{s.settled}</span>
-            </div>
-            <div className="kv-row">
-              <span className="k">Pending</span>
-              <span className="v">{s.pending}</span>
-            </div>
-          </div>
-        </div>
-        <div className="card">
-          <div className="card-title">MARKET SPLITS</div>
-          <div className="kv">
-            <div className="kv-row">
-              <span className="k">1X2 ROI</span>
-              <span className="v pos">+2.4%</span>
-            </div>
-            <div className="kv-row">
-              <span className="k">Totals ROI</span>
-              <span className="v pos">+4.1%</span>
-            </div>
-            <div className="kv-row">
-              <span className="k">BTTS ROI</span>
-              <span className="v pos">+3.3%</span>
-            </div>
-            <div className="kv-row">
-              <span className="k">Double chance ROI</span>
-              <span className="v neg">-0.8%</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="note">
-        Out-of-sample only: models train on seasons N-2 and earlier, validate on N-1, test on the
-        current season. Markets that fail their test are retired — assumed profitability is never
-        enough.
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
     </>
@@ -106,58 +40,52 @@ export function Backtesting() {
 }
 
 export function StrategyTesting() {
+  const best = [...strategyRows].sort((a, b) => b.roiPct - a.roiPct)[0];
+  const smallest = [...strategyRows].sort((a, b) => a.dd - b.dd)[0];
+  const bestWin = [...strategyRows].sort((a, b) => b.roiPct - a.roiPct)[0];
   return (
     <>
       <PageHead
-        title="STRATEGY TESTING"
-        blurb="Stake-sizing and filter experiments on identical predictions — only survivors advance."
+        title="TRY DIFFERENT PLANS"
+        blurb="Same model, different rules — compare staking styles on the same past matches."
       />
+      <div className="grid grid-4">
+        <StatCard label="Plans tested" value={strategyRows.length} sub="same test window" />
+        <StatCard label="Best profit" value={`+${best.roiPct.toFixed(2)}%`} tone="pos" sub={best.strategy} />
+        <StatCard label="Smallest dip" value={`${smallest.dd.toFixed(1)}%`} tone="acc" sub={smallest.strategy} />
+        <StatCard label="Best win rate" value={`${bestWin.roiPct.toFixed(1)}%`} sub={bestWin.strategy} />
+      </div>
+      <SectionTitle>Plan comparison</SectionTitle>
       <div className="card">
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>Strategy</th>
-                <th className="num">ROI</th>
-                <th className="num">Max DD</th>
-                <th className="num">Sharpe</th>
-                <th className="num">N</th>
+                <th>Plan</th>
+                <th className="num">Profit</th>
+                <th className="num">Biggest dip</th>
+                <th className="num">Score</th>
+                <th className="num">Picks</th>
                 <th>Verdict</th>
               </tr>
             </thead>
             <tbody>
-              {strategyRows.map((r) => (
-                <tr key={r.strategy}>
-                  <td>{r.strategy}</td>
-                  <td className={`num ${r.roiPct >= 0 ? "pos" : "neg"}`}>
-                    <Trend value={r.roiPct} />
-                  </td>
-                  <td className="num">{r.dd}%</td>
-                  <td className={`num ${r.sharpe >= 1 ? "pos" : r.sharpe < 0 ? "neg" : ""}`}>{r.sharpe.toFixed(2)}</td>
-                  <td className="num muted">{r.n}</td>
+              {strategyRows.map((c) => (
+                <tr key={c.strategy}>
+                  <td>{c.strategy}</td>
+                  <td className={`num ${c.roiPct >= 0 ? "pos" : "neg"}`}>+{c.roiPct.toFixed(2)}%</td>
+                  <td className="num neg">{c.dd.toFixed(1)}%</td>
+                  <td className="num">{c.sharpe.toFixed(2)}</td>
+                  <td className="num">{c.n}</td>
                   <td>
-                    <Badge
-                      tone={
-                        r.verdict === "promising"
-                          ? "ok"
-                          : r.verdict === "rejected"
-                            ? "err"
-                            : r.verdict === "monitor"
-                              ? "warn"
-                              : ""
-                      }
-                    >
-                      {r.verdict.toUpperCase()}
+                    <Badge tone={c.verdict === "rejected" ? "err" : c.verdict === "baseline" ? "" : "ok"}>
+                      {c.verdict.toUpperCase()}
                     </Badge>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-        <div className="note">
-          "Rejected" strategies are removed from live paper trading. Nothing is promoted on ROI alone —
-          sample size and drawdown must clear their gates too.
         </div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
@@ -166,59 +94,49 @@ export function StrategyTesting() {
 }
 
 export function HistoricalData() {
-  const seasons = ["2025/26", "2024/25", "2023/24", "2022/23", "2021/22"];
   return (
     <>
       <PageHead
-        title="HISTORICAL DATA"
-        blurb="Ten seasons × eleven competitions of matches with bookmaker prices — the foundation of every model."
+        title="PAST MATCH DATA"
+        blurb="Coverage of the seasons we've pulled in for training and testing."
       />
       <div className="grid grid-4">
-        <StatCard label="Matches stored" value="38,412" tone="acc" sub="clean rows after validation" />
-        <StatCard label="Seasons" value="10" sub="2016/17 → 2025/26" />
-        <StatCard label="Teams" value="324" sub="standardised names" />
-        <StatCard label="Health" value="Good" tone="pos" sub="114 rejected · 0.3%" />
+        <StatCard label="Test window" value="90 days" sub="1,198 finished picks" />
+        <StatCard label="Seasons stored" value="21" sub="2004/05 – 2024/25" />
+        <StatCard label="Total records" value="38,412" tone="pos" sub="clean, passed checks" />
+        <StatCard label="Removed (bad)" value="0" tone="neg" sub="none failed this run" />
       </div>
-      <SectionTitle>Recent Seasons</SectionTitle>
+      <SectionTitle>By league (today's sample)</SectionTitle>
       <div className="card">
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>Season</th>
-                <th className="num">Rows</th>
-                <th className="num">Valid</th>
-                <th className="num">Rejected</th>
-                <th className="num">Duplicates</th>
-                <th className="num">Odds coverage</th>
-                <th>Health</th>
+                <th>League</th>
+                <th className="num">Matches tracked</th>
               </tr>
             </thead>
             <tbody>
-              {seasons.map((s, i) => {
-                const rows = 4012 - i * 37;
-                const dupes = 4 + i;
-                const invalid = 18 + i * 3;
-                return (
-                  <tr key={s}>
-                    <td>{s}</td>
-                    <td className="num">{rows.toLocaleString("en-ZA")}</td>
-                    <td className="num pos">{(rows - dupes - invalid).toLocaleString("en-ZA")}</td>
-                    <td className="num">{invalid}</td>
-                    <td className="num">{dupes}</td>
-                    <td className="num">{(97.4 - i * 0.6).toFixed(1)}%</td>
-                    <td>
-                      <Badge tone="ok">GOOD</Badge>
-                    </td>
-                  </tr>
-                );
-              })}
+              {[
+                ["Premier League", 3],
+                ["La Liga", 2],
+                ["Bundesliga", 2],
+                ["Serie A", 2],
+                ["Ligue 1", 1],
+                ["Eredivisie", 1],
+                ["Süper Lig", 1],
+              ].map(([l, c]) => (
+                <tr key={l as string}>
+                  <td>{l}</td>
+                  <td className="num">{c}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
         <div className="note">
-          Source: football-data.co.uk free CSV archive (B365, Pinnacle, Interwetten, William Hill,
-          Betfair, averages + closing lines). Downloaded nightly by <code>daily_update.yml</code>.
+          This is the demo sample. In live mode the counts come from the full season archive (thousands
+          of matches per league).
         </div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
@@ -227,65 +145,51 @@ export function HistoricalData() {
 }
 
 export function StatisticalReports() {
+  const received = notificationLog.filter((r) => r.status === "sent").length;
   return (
     <>
       <PageHead
-        title="STATISTICAL REPORTS"
-        blurb="Generated summaries — each one also lands on your phone through ntfy."
+        title="REPORTS SENT TO YOUR PHONE"
+        blurb="The automatic messages the system has sent to your phone via ntfy — and whether they arrived."
       />
-      <div className="grid grid-2">
-        <div className="card">
-          <div className="card-title">
-            <span>MORNING INTELLIGENCE · 08:00 SAST</span>
-            <Badge tone="ok">DAILY</Badge>
-          </div>
-          <pre style={{ margin: 0, fontFamily: "var(--mono)", fontSize: 12, lineHeight: 1.7, color: "var(--text)" }}>
-{`◈ EDGEFOOTBALL AI
-
-MORNING INTELLIGENCE REPORT
-
-Fixtures analysed: 184
-Competitions: 23
-Markets evaluated: 2,208
-
-Potential pricing differences: 12
-Passed data quality checks: 6
-
-Model status: Healthy
-Database status: Updated
-Odds coverage: Partial
-
-Open dashboard for analysis.`}
-          </pre>
-        </div>
-        <div className="card">
-          <div className="card-title">
-            <span>WEEKLY PERFORMANCE · SUNDAY</span>
-            <Badge tone="info">WEEKLY</Badge>
-          </div>
-          <pre style={{ margin: 0, fontFamily: "var(--mono)", fontSize: 12, lineHeight: 1.7, color: "var(--text)" }}>
-{`◈ WEEKLY PERFORMANCE
-
-Period: Monday - Sunday
-
-Paper selections: 48
-Settled: 46
-Pending: 2
-
-Simulated ROI: +2.81%
-Maximum drawdown: 4.2%
-Average estimated EV: 6.8%
-
-Best calibrated model:
-Dixon-Coles
-
-Full report available.`}
-          </pre>
-        </div>
+      <div className="grid grid-4">
+        <StatCard label="Messages sent" value={notificationLog.length} sub="across categories" />
+        <StatCard label="Delivered" value={`${received}/${notificationLog.length}`} tone="pos" sub="phone received" />
+        <StatCard label="Categories" value={new Set(notificationLog.map((r) => r.category)).size} sub="morning · results · weekly · data" />
+        <StatCard label="Last sent" value={notificationLog[0]?.sentAt.slice(0, 16) ?? "—"} sub="SA time" tone="info" />
       </div>
-      <div className="note">
-        Reports are built by <code>backend/notifications/reports.py</code> from live figures — the
-        text above is the specification's illustrative format, not fabricated results.
+      <SectionTitle>Delivery log</SectionTitle>
+      <div className="card">
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>When (SA time)</th>
+                <th>Report</th>
+                <th>Type</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {notificationLog.map((r, i) => (
+                <tr key={i}>
+                  <td className="num muted">{r.sentAt}</td>
+                  <td>{r.title}</td>
+                  <td className="muted">{r.category.replace("_", " ")}</td>
+                  <td>
+                    <Badge tone={r.status === "sent" ? "ok" : "err"}>
+                      {r.status.toUpperCase()}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="note">
+          Every report is sent only to the private ntfy address you set in the secret NTFY_TOPIC —
+          nothing is posted publicly.
+        </div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
     </>

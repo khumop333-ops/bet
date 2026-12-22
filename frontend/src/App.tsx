@@ -8,7 +8,7 @@ import {
   PriceMovement,
   Watchlist,
 } from "./pages/IntelligencePages";
-import { LocalOddsDesk } from "./pages/LocalOddsPage";
+import LocalOddsDesk from "./pages/LocalOddsPage";
 import {
   LeagueAnalysis,
   MatchPredictions,
@@ -37,10 +37,10 @@ import {
   TransactionHistory,
 } from "./pages/PortfolioPages";
 import {
-  Automation,
-  DataSources,
-  Notifications,
-  Settings,
+  AutomationAdmin,
+  SourcesAdmin,
+  NotificationsAdmin,
+  SettingsAdmin,
   SystemHealth,
 } from "./pages/AdminPages";
 
@@ -80,11 +80,11 @@ export default function App() {
         <Route path="/portfolio/drawdown" element={<Drawdown />} />
         <Route path="/portfolio/history" element={<TransactionHistory />} />
 
-        <Route path="/admin/notifications" element={<Notifications />} />
-        <Route path="/admin/sources" element={<DataSources />} />
-        <Route path="/admin/automation" element={<Automation />} />
+        <Route path="/admin/notifications" element={<NotificationsAdmin />} />
+        <Route path="/admin/sources" element={<SourcesAdmin />} />
+        <Route path="/admin/automation" element={<AutomationAdmin />} />
         <Route path="/admin/health" element={<SystemHealth />} />
-        <Route path="/admin/settings" element={<Settings />} />
+        <Route path="/admin/settings" element={<SettingsAdmin />} />
 
         <Route
           path="*"

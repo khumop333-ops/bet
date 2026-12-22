@@ -9,14 +9,16 @@ function PageHead({ title, blurb }: { title: string; blurb: string }) {
         <h2>◈ {title}</h2>
         <p>{blurb}</p>
       </div>
-      <Badge tone="warn">PAPER PORTFOLIO · R10,000 · ZAR</Badge>
+      <Badge tone="warn">PRACTICE PICKS · R10,000 · RAND</Badge>
     </div>
   );
 }
 
 function StatusBadge({ status }: { status: string }) {
   const tone = status === "won" ? "ok" : status === "lost" ? "err" : status === "void" ? "" : "info";
-  return <Badge tone={tone as "ok" | "err" | "info" | ""}>{status.toUpperCase()}</Badge>;
+  const label =
+    status === "won" ? "WON" : status === "lost" ? "LOST" : status === "void" ? "VOID" : "WAITING";
+  return <Badge tone={tone as "ok" | "err" | "info" | ""}>{label}</Badge>;
 }
 
 function TransactionsTable({ rows }: { rows: typeof transactions }) {
@@ -25,18 +27,18 @@ function TransactionsTable({ rows }: { rows: typeof transactions }) {
       <table className="data">
         <thead>
           <tr>
-            <th>ID</th>
+            <th>Ref</th>
             <th>Placed</th>
-            <th>Fixture</th>
-            <th>Market</th>
-            <th>Selection</th>
-            <th>Book</th>
-            <th className="num">Odds</th>
+            <th>Match</th>
+            <th>Bet type</th>
+            <th>Pick</th>
+            <th>Site</th>
+            <th className="num">Price</th>
             <th className="num">Stake</th>
-            <th className="num">Model p</th>
-            <th className="num">EV</th>
+            <th className="num">Our chance</th>
+            <th className="num">Value</th>
             <th>Status</th>
-            <th className="num">P/L</th>
+            <th className="num">Profit/Loss</th>
           </tr>
         </thead>
         <tbody>
@@ -75,29 +77,29 @@ export function PaperPortfolio() {
   return (
     <>
       <PageHead
-        title="PAPER PORTFOLIO"
-        blurb="Simulated bankroll tracking model selections at available prices — zero real funds."
+        title="PRACTICE PICKS JOURNAL"
+        blurb="A make-believe record of the picks our model would take at the prices on offer — no real money."
       />
       <div className="grid grid-4">
         <StatCard label="Balance" value={`R${portfolioSummary.balance.toLocaleString("en-ZA")}`} tone="acc" sub={`start R${portfolioSummary.startBalance.toLocaleString("en-ZA")}`} />
-        <StatCard label="Realised P/L" value={`${portfolioSummary.settledPnl >= 0 ? "+" : ""}R${portfolioSummary.settledPnl}`} tone={portfolioSummary.settledPnl >= 0 ? "pos" : "neg"} sub={`${portfolioSummary.settledCount} settled`} />
-        <StatCard label="Open exposure" value={`R${portfolioSummary.openStake}`} sub={`${pending.length} positions pending`} />
-        <StatCard label="Hit rate" value={`${portfolioSummary.hitRatePct}%`} sub={`ROI ${portfolioSummary.roiPct >= 0 ? "+" : ""}${portfolioSummary.roiPct}%`} />
+        <StatCard label="Profit / loss (done)" value={`${portfolioSummary.settledPnl >= 0 ? "+" : ""}R${portfolioSummary.settledPnl}`} tone={portfolioSummary.settledPnl >= 0 ? "pos" : "neg"} sub={`${portfolioSummary.settledCount} settled`} />
+        <StatCard label="Money still in play" value={`R${portfolioSummary.openStake}`} sub={`${pending.length} picks waiting`} />
+        <StatCard label="Win rate" value={`${portfolioSummary.hitRatePct}%`} sub={`profit ${portfolioSummary.roiPct >= 0 ? "+" : ""}${portfolioSummary.roiPct}%`} />
       </div>
-      <SectionTitle>Open Positions</SectionTitle>
+      <SectionTitle>Open Picks</SectionTitle>
       <div className="card">
         {pending.length === 0 ? (
-          <div className="empty">No open positions.</div>
+          <div className="empty">No open picks.</div>
         ) : (
           <TransactionsTable rows={pending} />
         )}
       </div>
-      <SectionTitle>Recently Settled</SectionTitle>
+      <SectionTitle>Recently Finished</SectionTitle>
       <div className="card">
         <TransactionsTable rows={transactions.filter((t) => t.status !== "pending").slice(0, 6)} />
         <div className="note">
-          Stakes are deducted on placement and returned with winnings on settlement — exactly the
-          ledger semantics of <code>backend/analytics/portfolio.py</code>.
+          We take the stake out when you place, and return it with winnings when it settles — exactly
+          like a real ledger.
         </div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
@@ -110,7 +112,7 @@ function ClvSection() {
     return (
       <div className="card">
         <div className="empty">
-          Awaiting first kickoff — closing lines appear once placed bets are played.
+          Waiting for the first match to kick off — final prices show up once placed picks are played.
         </div>
       </div>
     );
@@ -125,30 +127,30 @@ function ClvSection() {
     <>
       <div className="grid grid-3">
         <StatCard
-          label="Average CLV"
+          label="Avg price vs final"
           value={avg === null ? "—" : `${avg >= 0 ? "+" : ""}${avg.toFixed(2)}%`}
           tone={avg === null ? undefined : avg >= 0 ? "pos" : "neg"}
-          sub={`${closed.length} closing line${closed.length === 1 ? "" : "s"}`}
+          sub={`${closed.length} final price${closed.length === 1 ? "" : "s"}`}
         />
         <StatCard
-          label="Beat the close"
+          label="Beat the final price"
           value={closed.length ? `${beat}/${closed.length}` : "—"}
           tone="acc"
           sub="took better than the final market price"
         />
-        <StatCard label="Awaiting close" value={awaiting} sub="kickoff still pending" />
+        <StatCard label="Awaiting final price" value={awaiting} sub="kickoff still pending" />
       </div>
       <div className="card">
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>Fixture</th>
-                <th>Sel</th>
+                <th>Match</th>
+                <th>Pick</th>
                 <th className="num">Taken</th>
-                <th>Book</th>
-                <th className="num">Close</th>
-                <th className="num">CLV</th>
+                <th>Site</th>
+                <th className="num">Final</th>
+                    <th className="num">Price vs final</th>
                 <th>State</th>
               </tr>
             </thead>
@@ -192,36 +194,36 @@ export function Performance() {
   return (
     <>
       <PageHead
-        title="PERFORMANCE"
-        blurb="Aggregate results of the paper strategy across the tracked period."
+        title="RESULTS"
+        blurb="How the practice strategy has done over the period we've tracked."
       />
       <div className="grid grid-4">
-        <StatCard label="ROI" value={`+${portfolioSummary.roiPct}%`} tone="pos" sub="on settled stakes" />
-        <StatCard label="Hit rate" value={`${portfolioSummary.hitRatePct}%`} sub={`${portfolioSummary.settledCount} settled`} />
-        <StatCard label="Max drawdown" value={`${portfolioSummary.maxDrawdownPct}%`} tone="neg" sub="equity peak-to-trough" />
-        <StatCard label="Avg EV at entry" value="6.8%" tone="acc" sub="model estimate" />
+        <StatCard label="Profit" value={`+${portfolioSummary.roiPct}%`} tone="pos" sub="on settled stakes" />
+        <StatCard label="Win rate" value={`${portfolioSummary.hitRatePct}%`} sub={`${portfolioSummary.settledCount} settled`} />
+        <StatCard label="Biggest dip" value={`${portfolioSummary.maxDrawdownPct}%`} tone="neg" sub="from high to low" />
+        <StatCard label="Avg value at entry" value="6.8%" tone="acc" sub="our estimate" />
       </div>
-      <SectionTitle>Breakdown by Market</SectionTitle>
+      <SectionTitle>Breakdown by Bet Type</SectionTitle>
       <div className="card">
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>Market</th>
-                <th className="num">Selections</th>
+                <th>Bet type</th>
+                <th className="num">Picks</th>
                 <th className="num">Won</th>
                 <th className="num">Lost</th>
                 <th className="num">Staked</th>
-                <th className="num">P/L</th>
-                <th className="num">ROI</th>
+                <th className="num">Profit/Loss</th>
+                <th className="num">Profit</th>
               </tr>
             </thead>
             <tbody>
               {[
-                { m: "1X2", n: 42, w: 22, staked: 10650, pnl: 318 },
+                { m: "Result", n: 42, w: 22, staked: 10650, pnl: 318 },
                 { m: "Totals", n: 24, w: 14, staked: 5750, pnl: 442 },
-                { m: "BTTS", n: 18, w: 11, staked: 4400, pnl: 315 },
-                { m: "Double chance", n: 12, w: 9, staked: 4200, pnl: 236 },
+                { m: "Both score", n: 18, w: 11, staked: 4400, pnl: 315 },
+                { m: "Two outcomes", n: 12, w: 9, staked: 4200, pnl: 236 },
                 { m: "Draw no bet", n: 6, w: 3, staked: 1500, pnl: -142 },
               ].map((r) => (
                 <tr key={r.m}>
@@ -243,7 +245,7 @@ export function Performance() {
         </div>
       </div>
 
-      <SectionTitle>Closing-Line Value</SectionTitle>
+      <SectionTitle>Price vs Final Price</SectionTitle>
       <ClvSection />
       <FooterNote>{DEMO_NOTICE}</FooterNote>
     </>
@@ -256,16 +258,16 @@ export function EquityCurve() {
   return (
     <>
       <PageHead
-        title="EQUITY CURVE"
-        blurb="Bankroll after every settlement — the single chart that tells the whole story."
+        title="BALANCE OVER TIME"
+        blurb="Your practice balance after every settled pick — the one chart that sums it all up."
       />
       <div className="grid grid-4">
-        <StatCard label="Current" value={`R${last.toLocaleString("en-ZA")}`} tone="acc" sub="incl. open exposure" />
-        <StatCard label="Peak" value={`R${Math.max(...equityCurve).toLocaleString("en-ZA")}`} tone="pos" sub="all-time high" />
-        <StatCard label="Growth" value={`+${(((last - first) / first) * 100).toFixed(2)}%`} tone="pos" sub={`${equityCurve.length} points`} />
-        <StatCard label="Stake size" value="1–2%" sub="of rolling balance" />
+        <StatCard label="Now" value={`R${last.toLocaleString("en-ZA")}`} tone="acc" sub="incl. money still in play" />
+        <StatCard label="Peak" value={`R${Math.max(...equityCurve).toLocaleString("en-ZA")}`} tone="pos" sub="best ever" />
+        <StatCard label="Growth" value={`+${(((last - first) / first) * 100).toFixed(2)}%`} tone="pos" sub={`${equityCurve.length} checks`} />
+        <StatCard label="Stake size" value="1–2%" sub="of running balance" />
       </div>
-      <SectionTitle>Equity</SectionTitle>
+      <SectionTitle>Balance</SectionTitle>
       <div className="card">
         <LineChart values={equityCurve} color="#ffb020" format={(v) => `R${v.toLocaleString("en-ZA")}`} />
       </div>
@@ -279,21 +281,21 @@ export function Drawdown() {
   return (
     <>
       <PageHead
-        title="DRAWDOWN"
-        blurb="Distance below the running equity peak — the cost of variance, in percent."
+        title="BIGGEST DIP"
+        blurb="How far the balance fell from its highest point — the wobble, measured as a percentage."
       />
       <div className="grid grid-4">
-        <StatCard label="Max drawdown" value={`${maxDd.toFixed(2)}%`} tone="neg" sub="worst peak-to-trough" />
-        <StatCard label="Current drawdown" value={`${drawdownCurve[drawdownCurve.length - 1].toFixed(2)}%`} sub="from latest peak" />
-        <StatCard label="Recoveries" value="4" sub="returned to new highs" tone="pos" />
-        <StatCard label="Longest underwater" value="9 days" sub="14–23 Dec" />
+        <StatCard label="Biggest dip ever" value={`${maxDd.toFixed(2)}%`} tone="neg" sub="worst high-to-low" />
+        <StatCard label="Current dip" value={`${drawdownCurve[drawdownCurve.length - 1].toFixed(2)}%`} sub="from latest high" />
+        <StatCard label="Recoveries" value="4" sub="climbed back to records" tone="pos" />
+        <StatCard label="Longest stretch down" value="9 days" sub="14–23 Dec" />
       </div>
-      <SectionTitle>Underwater Plot</SectionTitle>
+      <SectionTitle>Dip Chart</SectionTitle>
       <div className="card">
         <LineChart values={drawdownCurve} color="#ea3943" format={(v) => `${v.toFixed(2)}%`} fill />
         <div className="note">
-          Drawdown is measured on settled equity; open stakes reduce the displayed balance but are
-          excluded from the peak calculation until settlement.
+          The dip is measured on settled balance; open stakes lower the shown balance but aren't
+          counted in the high until they settle.
         </div>
       </div>
       <FooterNote>{DEMO_NOTICE}</FooterNote>
@@ -306,16 +308,16 @@ export function TransactionHistory() {
   return (
     <>
       <PageHead
-        title="TRANSACTION HISTORY"
-        blurb="Complete ledger of every paper placement and settlement."
+        title="PICK HISTORY"
+        blurb="The full list of every practice pick placed and settled."
       />
       <div className="grid grid-4">
-        <StatCard label="Transactions" value={transactions.length} sub="tracked period" />
-        <StatCard label="Settled" value={settled.length} sub={`${transactions.length - settled.length} pending`} />
+        <StatCard label="Picks" value={transactions.length} sub="tracked period" />
+        <StatCard label="Finished" value={settled.length} sub={`${transactions.length - settled.length} waiting`} />
         <StatCard label="Won" value={settled.filter((t) => t.status === "won").length} tone="pos" sub="settled wins" />
         <StatCard label="Lost" value={settled.filter((t) => t.status === "lost").length} tone="neg" sub="settled losses" />
       </div>
-      <SectionTitle>Full Ledger</SectionTitle>
+      <SectionTitle>Full List</SectionTitle>
       <div className="card">
         <TransactionsTable rows={transactions} />
       </div>
